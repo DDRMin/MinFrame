@@ -2,7 +2,12 @@ use super::Result;
 use windows::{
     Win32::{
         Foundation::*,
-        Graphics::{DirectComposition::*, Dxgi::IDXGISwapChain1, Gdi::*},
+        Graphics::{
+            Direct3D11::ID3D11Device,
+            DirectComposition::*,
+            Dxgi::{Common::*, IDXGISwapChain1, IDXGISwapChain3},
+            Gdi::*,
+        },
         System::{Com::*, LibraryLoader::GetModuleHandleW},
         UI::{HiDpi::*, WindowsAndMessaging::*},
     },
@@ -11,6 +16,9 @@ use windows::{
 
 pub(super) const WAKE: u32 = WM_APP + 1;
 pub(super) const RESIZE: u32 = WM_APP + 2;
+pub(super) const DISPLAY: u32 = WM_APP + 3;
+pub(super) const SAMPLE: usize = 1;
+pub(super) const FINISH: usize = 2;
 struct Apartment;
 impl Drop for Apartment {
     fn drop(&mut self) {
@@ -74,6 +82,14 @@ impl Window {
             let _ = ShowWindow(self.hwnd, SW_SHOW);
         }
     }
+    pub fn timer(&self, id: usize, ms: u32) -> Result<()> {
+        // SAFETY: owned HWND, message timer with no callback. Windows removes
+        // window timers when the window is destroyed.
+        if unsafe { SetTimer(Some(self.hwnd), id, ms, None) } == 0 {
+            return Err(Error::from_thread().into());
+        }
+        Ok(())
+    }
     pub fn resize_test(&self) -> Result<()> {
         // SAFETY: only resize the owned window.
         unsafe {
@@ -135,11 +151,20 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
     unsafe {
         match msg {
             WM_CLOSE | WM_DESTROY => PostQuitMessage(0),
-            WM_SIZE | WM_DISPLAYCHANGE | WM_EXITSIZEMOVE | WM_EXITMENULOOP => {
+            WM_DISPLAYCHANGE | WM_SETTINGCHANGE | WM_MOVE => {
+                let _ = PostMessageW(
+                    Some(h),
+                    DISPLAY,
+                    WPARAM(usize::from(msg != WM_MOVE)),
+                    LPARAM(0),
+                );
+            }
+            WM_SIZE | WM_EXITSIZEMOVE | WM_EXITMENULOOP => {
                 let _ = PostMessageW(Some(h), RESIZE, WPARAM(0), LPARAM(0));
                 // A nested Win32 move/menu loop can consume a posted wake
                 // before our dispatcher sees it. Drain again on return.
                 if matches!(msg, WM_EXITSIZEMOVE | WM_EXITMENULOOP) {
+                    let _ = PostMessageW(Some(h), DISPLAY, WPARAM(0), LPARAM(0));
                     let _ = PostMessageW(Some(h), WAKE, WPARAM(0), LPARAM(0));
                 }
             }
@@ -164,6 +189,7 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
 pub(super) struct Composition {
     target: IDCompositionTarget,
     chain: IDXGISwapChain1,
+    gpu: ID3D11Device,
     device: IDCompositionDevice,
 }
 impl Composition {
@@ -171,7 +197,8 @@ impl Composition {
         // SAFETY: owned COM references, UI thread. No rendering device needed
         // for an existing DXGI swap chain. The target retains its root visual.
         unsafe {
-            let chain = content.cast()?;
+            let chain: IDXGISwapChain1 = content.cast()?;
+            let gpu: ID3D11Device = chain.GetDevice()?;
             let device: IDCompositionDevice = DCompositionCreateDevice2(None)?;
             let target = device.CreateTargetForHwnd(window.hwnd, true)?;
             let root = device.CreateVisual()?;
@@ -182,15 +209,47 @@ impl Composition {
                 device,
                 target,
                 chain,
+                gpu,
             })
         }
     }
     pub fn check(&self, content: &IUnknown) -> Result<()> {
+        // SAFETY: read-only device status on a retained D3D11 device.
+        unsafe {
+            self.gpu.GetDeviceRemovedReason()?;
+        }
         // SAFETY: querying owned interfaces only. Never access back buffers.
         if !unsafe { self.device.CheckDeviceState()? }.as_bool()
             || self.chain != content.cast::<IDXGISwapChain1>()?
         {
             return Err("composition device lost. Reopen the file".into());
+        }
+        Ok(())
+    }
+    pub fn inspect(&self, mode: mpv_backend::Output) -> Result<()> {
+        let hdr = matches!(mode, mpv_backend::Output::Pq { .. });
+        let space = if hdr {
+            DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+        } else {
+            DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+        };
+        // SAFETY: read-only queries on the owned chain. mpv retains exclusive
+        // control over SetColorSpace1, ResizeBuffers and Present.
+        unsafe {
+            let d = self.chain.GetDesc1()?;
+            let supported = self
+                .chain
+                .cast::<IDXGISwapChain3>()?
+                .CheckColorSpaceSupport(space)?
+                & 1
+                != 0;
+            eprintln!(
+                "event=swapchain api=d3d11 format={} buffers={} effect={} pixels={}x{} requested_space={} present_supported={supported}",
+                d.Format.0, d.BufferCount, d.SwapEffect.0, d.Width, d.Height, space.0
+            );
+            if !supported || (hdr && d.Format != DXGI_FORMAT_R10G10B10A2_UNORM) {
+                return Err("unsupported output format or colour space".into());
+            }
         }
         Ok(())
     }

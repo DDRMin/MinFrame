@@ -1,9 +1,10 @@
-//! Win32 dispatcher. The window procedure never borrows the running session,
-//! even when Windows re-enters it during a synchronous resize.
+//! One UI-thread dispatcher. No borrowed Rust state crosses the window procedure.
+mod display;
 mod window;
-use mpv_backend::Player;
+use mpv_backend::{Output, Player};
 use player_core::{Command, Event, Media, Playback, Settings, State};
-use window::{Composition, RESIZE, WAKE, Window};
+use std::time::Instant;
+use window::{Composition, DISPLAY, FINISH, RESIZE, SAMPLE, WAKE, Window};
 use windows::{
     Win32::{Foundation::*, UI::WindowsAndMessaging::*},
     core::Error,
@@ -11,140 +12,355 @@ use windows::{
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-pub(super) fn run(media: Media, settings: Settings, smoke: bool) -> Result<()> {
-    let start = std::time::Instant::now();
+#[derive(Default)]
+pub(super) struct Options {
+    pub smoke: bool,
+    pub diagnostics: bool,
+    pub idle: bool,
+    pub recover: bool,
+}
+
+// Field order matters. Detach the visual and release COM references before
+// mpv teardown. The caller keeps the window and its apartment alive longer.
+struct Session {
+    view: Composition,
+    player: Player,
+    output: Output,
+}
+impl Session {
+    fn create(window: &Window, settings: &Settings, output: Output) -> Result<Self> {
+        let size = window.size()?;
+        let player = Player::new(settings, output, size, notify, window.hwnd.0 as usize)?;
+        let view = Composition::attach(window, player.swap_chain()?)?;
+        view.inspect(output)?;
+        Ok(Self {
+            view,
+            player,
+            output,
+        })
+    }
+    fn new(window: &Window, settings: &Settings, output: Output) -> Result<Self> {
+        match Self::create(window, settings, output) {
+            Err(error) if output != Output::Sdr => {
+                eprintln!("event=hdr_unavailable error={error:?} fallback=sdr");
+                Self::create(window, settings, Output::Sdr)
+            }
+            r => r,
+        }
+    }
+    fn check(&self) -> Result<()> {
+        self.view.check(self.player.swap_chain()?)
+    }
+}
+
+#[derive(Default)]
+struct Transport {
+    state: State,
+    speed: u8,
+    volume: u8,
+    restore: Option<(f64, bool)>,
+    seek: Option<(Instant, f64)>,
+    seek_confirmed: bool,
+    reset: bool,
+}
+
+pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -> Result<()> {
+    let start = Instant::now();
+    display::verify_native()?;
     let window = Window::new()?;
-    let mut player = Player::new(settings, window.size()?, notify, window.hwnd.0 as usize)?;
-    // Locals drop in reverse order, including all error paths.
-    let composition = Composition::attach(&window, player.swap_chain()?)?;
-    window.show();
-    player.open(&media)?;
-    let mut state = State::default();
-    let mut seek_start = None;
-    let mut seek_confirmed = false;
-    let mut fullscreen = None;
+    let mut monitor = display::monitor(window.hwnd);
+    let mut output = display::query(monitor);
+    let mut session = Session::new(&window, &settings, output)?;
     let mut size = window.size()?;
-    let initial = if smoke {
+    window.show();
+    if options.diagnostics {
+        session.player.capabilities();
+        window.timer(SAMPLE, 1000)?;
+    }
+    if options.smoke || options.diagnostics {
         eprintln!(
             "event=cpu avx2={} avx512f={}",
             is_x86_feature_detected!("avx2"),
             is_x86_feature_detected!("avx512f")
         );
-        composition.presents()?
-    } else {
-        0
+    }
+    let mut fullscreen = None;
+    let mut transport = Transport {
+        speed: 4,
+        volume: 100,
+        ..Default::default()
     };
-    loop {
-        let mut msg = MSG::default();
-        // SAFETY: live MSG storage on the owning thread, no message filters.
-        match unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 {
-            -1 => return Err(Error::from_thread().into()),
-            0 => break,
-            _ => (),
-        }
-        match msg.message {
-            WAKE => {
-                while let Some(event) = player.next_event()? {
-                    state.update(&event);
-                    match event {
-                        Event::Restart => {
-                            composition.check(player.swap_chain()?)?;
-                            eprintln!(
-                                "event=restart hwdec={:?} ao={:?} position={:?} elapsed_ms={}",
-                                player.decoder(),
-                                player.audio_output(),
-                                player.position(),
-                                start.elapsed().as_millis()
-                            );
-                            if smoke && seek_start.is_none() {
-                                player.send(Command::Pause(true))?;
-                                seek_start = Some(player.position().ok_or("no initial position")?);
-                                player.send(Command::Volume(35))?;
-                                if !player.paused() || player.volume() != Some(35.0) {
-                                    return Err("pause/volume readback failed".into());
-                                }
-                                window.toggle(&mut fullscreen)?;
-                                window.toggle(&mut fullscreen)?;
-                                window.resize_test()?;
-                                player.send(Command::Seek(1))?;
-                                player.send(Command::Pause(false))?;
-                                if player.paused() {
-                                    return Err("resume failed".into());
-                                }
-                            } else if let Some(start) = seek_start {
-                                seek_confirmed |=
-                                    player.position().is_some_and(|pos| pos >= start + 0.8);
-                            }
-                        }
-                        Event::VideoChanged => composition.check(player.swap_chain()?)?,
-                        Event::End => {
-                            if !smoke {
-                                return Ok(());
-                            }
-                            let count = composition.presents()?.wrapping_sub(initial);
-                            let surface = composition.size()?;
-                            eprintln!("event=eof presents={count} surface={surface:?}");
-                            if !seek_confirmed || count < 2 || surface != window.size()? {
-                                return Err(
-                                    "incomplete playback or incorrect composition size".into()
-                                );
-                            }
-                            return Ok(());
-                        }
-                        Event::Shutdown => return Err("unexpected libmpv shutdown".into()),
-                        Event::Loaded => eprintln!("event=loaded"),
-                    }
+    let mut files = files.iter().peekable();
+    while let Some(media) = files.next() {
+        let opened = Instant::now();
+        transport.state = State::Loading;
+        transport.seek_confirmed = false;
+        transport.reset = false;
+        let mut initial = session.view.presents().ok();
+        session.player.open(media)?;
+        let mut waiting = false;
+        loop {
+            let mut msg = MSG::default();
+            // SAFETY: live MSG storage on the owning thread, no message filters.
+            match unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 {
+                -1 => return Err(Error::from_thread().into()),
+                0 => {
+                    return if options.smoke || options.recover {
+                        Err("test interrupted".into())
+                    } else {
+                        Ok(())
+                    };
                 }
+                _ => (),
             }
-            RESIZE => {
-                let new = window.size()?;
-                if new.0 != 0 && new.1 != 0 && new != size {
-                    player.resize(new)?;
-                    size = new;
-                }
-                composition.check(player.swap_chain()?)?;
-            }
-            WM_KEYDOWN => {
-                let repeat = msg.lParam.0 & (1 << 30) != 0;
-                let command = match msg.wParam.0 {
-                    0x1b if fullscreen.is_none() => break,
-                    0x46 | 0x7a | 0x1b if !repeat => {
-                        window.toggle(&mut fullscreen)?;
-                        continue;
-                    }
-                    0x20 if !repeat && matches!(state, State::Playing | State::Paused) => {
-                        Command::Pause(state != State::Paused)
-                    }
-                    0x25 => Command::Seek(-5),
-                    0x27 => Command::Seek(5),
-                    key @ (0x26 | 0x28) => {
-                        let delta = if key == 0x26 { 5.0 } else { -5.0 };
-                        Command::Volume(
-                            (player.volume().unwrap_or(100.0) + delta).clamp(0.0, 100.0) as u8,
-                        )
-                    }
-                    _ => continue,
-                };
-                match player.send(command) {
-                    Ok(()) => {
-                        if let Command::Pause(value) = command {
-                            state.paused(value)
-                        }
-                    }
-                    Err(e) => eprintln!("level=warn command={command:?} error={e:?}"),
-                }
-            }
-            _ => {
-                // SAFETY: dispatch the unchanged message on its receiving thread.
+            let mut rebuild = false;
+            let player = &mut session.player;
+            if msg.hwnd != window.hwnd {
+                // SAFETY: child or system windows own their own timers and messages.
                 unsafe {
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
+                continue;
+            }
+            match msg.message {
+                WAKE => {
+                    while let Some(event) = player.next_event()? {
+                        transport.state.update(&event);
+                        if matches!(event, Event::Restart | Event::VideoChanged)
+                            && player
+                                .swap_chain()
+                                .map_or(true, |chain| session.view.check(chain).is_err())
+                        {
+                            rebuild = true;
+                            break;
+                        }
+                        match event {
+                            Event::Restart => {
+                                let elapsed = start.elapsed().as_millis();
+                                eprintln!(
+                                    "event=restart elapsed_ms={elapsed} open_ms={} hwdec={:?} ao={:?} position={:?}",
+                                    opened.elapsed().as_millis(),
+                                    player.decoder(),
+                                    player.audio_output(),
+                                    player.position()
+                                );
+                                if let Some((sent, from)) = transport.seek.take() {
+                                    let pos = player.position();
+                                    transport.seek_confirmed = pos.is_some_and(|p| p >= from + 0.8);
+                                    eprintln!(
+                                        "event=seek_restart latency_us={} confirmed={}",
+                                        sent.elapsed().as_micros(),
+                                        transport.seek_confirmed
+                                    );
+                                }
+                                let inspection = session.view.inspect(session.output);
+                                if session.output != Output::Sdr
+                                    && (inspection.is_err() || !player.targets_pq())
+                                {
+                                    eprintln!("event=hdr_target_unconfirmed fallback=sdr");
+                                    output = Output::Sdr;
+                                    rebuild = true;
+                                    break;
+                                }
+                                inspection?;
+                                if options.diagnostics {
+                                    player.describe();
+                                }
+                                if let Some((seconds, paused)) = transport.restore.take() {
+                                    player.resume_at(seconds)?;
+                                    player.send(Command::Pause(paused))?;
+                                    transport.state.paused(paused);
+                                    eprintln!("event=restored seconds={seconds} paused={paused}");
+                                } else if options.recover {
+                                    options.recover = false;
+                                    rebuild = true;
+                                    break;
+                                } else if options.smoke && !transport.seek_confirmed {
+                                    smoke_controls(
+                                        &window,
+                                        &mut fullscreen,
+                                        player,
+                                        &mut transport,
+                                    )?;
+                                }
+                            }
+                            Event::VideoChanged => {}
+                            Event::End => {
+                                let count = initial
+                                    .zip(session.view.presents().ok())
+                                    .map(|(a, b)| b.wrapping_sub(a));
+                                let surface = session.view.size()?;
+                                let [vo, decoder] = player.drops();
+                                eprintln!(
+                                    "event=eof presents={count:?} surface={surface:?} drops={vo:?} decoder_drops={decoder:?} elapsed_ms={}",
+                                    start.elapsed().as_millis()
+                                );
+                                if options.smoke
+                                    && (!transport.seek_confirmed
+                                        || count.unwrap_or(0) < 2
+                                        || surface != window.size()?)
+                                {
+                                    return Err(
+                                        "incomplete playback or incorrect composition size".into(),
+                                    );
+                                }
+                                if options.idle && files.peek().is_none() {
+                                    waiting = true;
+                                    window.timer(FINISH, 5500)?;
+                                }
+                                // Keep draining through MPV_EVENT_NONE. Leaving the queue
+                                // armed here suppresses the wakeup for the next file.
+                            }
+                            Event::Shutdown => return Err("unexpected libmpv shutdown".into()),
+                            Event::Loaded => {
+                                eprintln!("event=loaded elapsed_ms={}", start.elapsed().as_millis())
+                            }
+                        }
+                    }
+                    if !waiting && transport.state == State::Ended {
+                        break;
+                    }
+                }
+                RESIZE => {
+                    let new = window.size()?;
+                    if new.0 != 0 && new.1 != 0 && new != size {
+                        if let Err(error) = player.resize(new) {
+                            eprintln!("event=resize_failed error={error:?}");
+                            rebuild = true;
+                        }
+                        size = new;
+                    }
+                    rebuild |= session.check().is_err();
+                }
+                DISPLAY => {
+                    let current = display::monitor(window.hwnd);
+                    if current != monitor || msg.wParam.0 != 0 {
+                        monitor = current;
+                        let next = display::query(monitor);
+                        rebuild = next != output;
+                        output = next;
+                        if rebuild {
+                            transport.reset = false
+                        }
+                    }
+                }
+                WM_TIMER if msg.wParam.0 == FINISH && waiting => return Ok(()),
+                WM_TIMER if msg.wParam.0 == SAMPLE && options.diagnostics => {
+                    if !waiting {
+                        player.sample();
+                        eprintln!(
+                            "event=presentation elapsed_ms={} count={:?}",
+                            start.elapsed().as_millis(),
+                            session.view.presents().ok()
+                        );
+                        rebuild = session.check().is_err();
+                    }
+                }
+                WM_KEYDOWN if !waiting => {
+                    let repeat = msg.lParam.0 & (1 << 30) != 0;
+                    match msg.wParam.0 {
+                        0x1b if fullscreen.is_none() => return Ok(()),
+                        0x46 | 0x7a | 0x1b if !repeat => window.toggle(&mut fullscreen)?,
+                        0x49 if !repeat => {
+                            player.describe();
+                            player.sample();
+                            session.view.inspect(session.output)?;
+                        }
+                        0x52 if !repeat => {
+                            transport.reset = false;
+                            rebuild = true;
+                        }
+                        key => {
+                            if let Some(cmd) = key_command(key, repeat, &transport) {
+                                let result = match cmd {
+                                    Command::Seek(offset) => player.seek_interactive(offset),
+                                    _ => player.send(cmd),
+                                };
+                                match result {
+                                    Ok(()) => match cmd {
+                                        Command::Pause(value) => transport.state.paused(value),
+                                        Command::Volume(value) => transport.volume = value,
+                                        Command::Speed(value) => transport.speed = value,
+                                        Command::Seek(_) => (),
+                                    },
+                                    Err(e) => eprintln!("level=warn command={cmd:?} error={e:?}"),
+                                }
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    // SAFETY: dispatch the unchanged message on its receiving thread.
+                    unsafe {
+                        let _ = TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                }
+            }
+            if rebuild && !waiting {
+                if transport.reset {
+                    return Err("presentation failed again after session recovery".into());
+                }
+                transport.reset = true;
+                transport.restore = Some((
+                    session.player.position().unwrap_or(0.),
+                    transport.state == State::Paused,
+                ));
+                transport.state = State::Loading;
+                eprintln!("event=rebuild output={output:?}");
+                drop(session);
+                session = Session::new(&window, &settings, output)?;
+                initial = session.view.presents().ok();
+                session.player.send(Command::Pause(true))?;
+                session.player.send(Command::Speed(transport.speed))?;
+                session.player.send(Command::Volume(transport.volume))?;
+                session.player.open(media)?;
             }
         }
     }
-    if smoke {
-        return Err("smoke interrupted before EOF".into());
+    Ok(())
+}
+
+fn key_command(key: usize, repeat: bool, t: &Transport) -> Option<Command> {
+    if !matches!(t.state, State::Playing | State::Paused) {
+        return None;
+    }
+    Some(match key {
+        0x20 if !repeat => Command::Pause(t.state != State::Paused),
+        0x25 => Command::Seek(-5),
+        0x27 => Command::Seek(5),
+        0x26 => Command::Volume((t.volume + 5).min(100)),
+        0x28 => Command::Volume(t.volume.saturating_sub(5)),
+        0xdb => Command::Speed((t.speed - 1).max(1)),
+        0xdd => Command::Speed((t.speed + 1).min(16)),
+        0x08 => Command::Speed(4),
+        _ => return None,
+    })
+}
+fn smoke_controls(
+    window: &Window,
+    fullscreen: &mut Option<WINDOWPLACEMENT>,
+    player: &mut Player,
+    t: &mut Transport,
+) -> Result<()> {
+    player.send(Command::Pause(true))?;
+    player.send(Command::Volume(35))?;
+    t.volume = 35;
+    player.send(Command::Speed(5))?;
+    if !player.paused() || player.volume() != Some(35.0) || player.speed() != Some(1.25) {
+        return Err("pause/volume/speed readback failed".into());
+    }
+    player.send(Command::Speed(4))?;
+    window.toggle(fullscreen)?;
+    window.toggle(fullscreen)?;
+    window.resize_test()?;
+    let from = player.position().ok_or("no initial position")?;
+    t.seek = Some((Instant::now(), from));
+    player.send(Command::Seek(1))?;
+    player.send(Command::Pause(false))?;
+    if player.paused() || player.speed() != Some(1.) {
+        return Err("resume failed".into());
     }
     Ok(())
 }
@@ -153,5 +369,29 @@ fn notify(token: usize) {
     // SAFETY: only posts a value to our HWND. Callback is removed before destruction.
     unsafe {
         let _ = PostMessageW(Some(HWND(token as *mut _)), WAKE, WPARAM(0), LPARAM(0));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn controls_require_loaded_media_and_obey_limits() {
+        let mut t = Transport {
+            speed: 1,
+            volume: 100,
+            ..Default::default()
+        };
+        assert!(key_command(0x20, false, &t).is_none());
+        t.state.update(&Event::Loaded);
+        assert!(key_command(0x20, true, &t).is_none());
+        assert!(matches!(
+            key_command(0xdb, false, &t),
+            Some(Command::Speed(1))
+        ));
+        assert!(matches!(
+            key_command(0x26, false, &t),
+            Some(Command::Volume(100))
+        ));
     }
 }

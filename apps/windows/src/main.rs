@@ -17,23 +17,36 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let mut config = Config::default();
-    let mut smoke = false;
-    let mut file = None;
+    let mut options = desktop::Options::default();
+    let mut files = Vec::new();
+    let mut literal = false;
     while let Some(arg) = args.next() {
-        if arg == "--profile" {
+        if literal {
+            files.push(player_core::Media::open(arg)?);
+        } else if arg == "--" {
+            literal = true;
+        } else if arg == "--profile" {
             config.profile = args
                 .next()
                 .and_then(|s| s.into_string().ok())
                 .ok_or("missing profile")?
                 .parse()?;
         } else if arg == "--smoke" {
-            smoke = true;
-        } else if file.replace(arg).is_some() {
-            return Err("expected one local media file".into());
+            options.smoke = true;
+        } else if arg == "--diagnostics" {
+            options.diagnostics = true;
+        } else if arg == "--idle-test" {
+            options.idle = true;
+        } else if arg == "--recover-test" {
+            options.recover = true;
+        } else if arg.to_string_lossy().starts_with("--") {
+            return Err(format!("unknown option {arg:?}"));
+        } else {
+            files.push(player_core::Media::open(arg)?);
         }
     }
-    let file = file
-        .ok_or("usage: minframe [--profile balanced|performance|battery-saver] [--smoke] FILE")?;
-    let media = player_core::Media::open(file)?;
-    desktop::run(media, config.settings()?, smoke).map_err(|e| e.to_string())
+    if files.is_empty() {
+        return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
+    }
+    desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())
 }

@@ -25,6 +25,12 @@ struct LogPrefix {
     level: Text,
     text: Text,
 }
+#[repr(C)]
+struct Property {
+    name: Text,
+    format: i32,
+    data: Handle,
+}
 
 macro_rules! api {
     ($($name:ident: fn($($arg:ty),*) -> $out:ty),+ $(,)?)=>{
@@ -58,11 +64,13 @@ api! {
     get_property_string:fn(Handle,Text)->*mut c_char,
     get_property:fn(Handle,Text,i32,Handle)->i32,
     command:fn(Handle,*const Text)->i32,
+    command_async:fn(Handle,u64,*const Text)->i32,
     error_string:fn(i32)->Text,
     free:fn(Handle)->(),
     wait_event:fn(Handle,f64)->*const RawEvent,
     set_wakeup_callback:fn(Handle,Option<Callback>,Handle)->(),
     request_log_messages:fn(Handle,Text)->i32,
+    observe_property:fn(Handle,u64,Text,i32)->i32,
 }
 
 fn compatible(version: u32) -> Result<(), String> {
@@ -94,12 +102,23 @@ extern "C" fn wake(data: Handle) {
     let _ = std::panic::catch_unwind(|| (w.post)(w.token));
 }
 
+/// Render target selected by the host using the active desktop output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Output {
+    #[default]
+    Sdr,
+    /// Absolute luminance in cd/m² from Windows.
+    Pq { peak: u32, white: Option<u32> },
+}
+
 /// Single-threaded libmpv session. Only the notification runs on foreign threads.
 pub struct Player {
     api: Api,
     handle: Handle,
     wake: Box<Wake>,
     chain: Option<IUnknown>,
+    drops: [Option<i64>; 2],
+    seek_pending: bool,
 }
 impl Drop for Player {
     fn drop(&mut self) {
@@ -117,7 +136,8 @@ impl Player {
     /// Initialize a composition VO before any media is opened. The notification
     /// function must only signal the event loop and return immediately.
     pub fn new(
-        settings: Settings,
+        settings: &Settings,
+        output: Output,
         size: (u32, u32),
         post: fn(usize),
         token: usize,
@@ -136,7 +156,20 @@ impl Player {
             handle,
             wake: Box::new(Wake { post, token }),
             chain: None,
+            drops: [None; 2],
+            seek_pending: false,
         };
+        let hdr = matches!(output, Output::Pq { .. });
+        let (peak, white) = match output {
+            Output::Sdr => (None, None),
+            Output::Pq { peak, white } => (Some(peak), white),
+        };
+        let nits = |n: Option<u32>| {
+            CString::new(n.map_or_else(|| "auto".to_owned(), |v| v.to_string()))
+                .map_err(|e| e.to_string())
+        };
+        let peak = nits(peak)?;
+        let white = nits(white)?;
         let dimensions = dimensions(size)?;
         for (name, value) in [
             (c"config", c"no"),
@@ -158,6 +191,13 @@ impl Player {
             (c"gpu-context", c"d3d11"),
             (c"d3d11-output-mode", c"composition"),
             (c"d3d11-composition-size", &dimensions),
+            (c"d3d11-output-format", c"rgb10_a2"),
+            (c"d3d11-output-csp", if hdr { c"pq" } else { c"srgb" }),
+            (c"target-colorspace-hint", if hdr { c"yes" } else { c"no" }),
+            (c"target-prim", if hdr { c"bt.2020" } else { c"bt.709" }),
+            (c"target-trc", if hdr { c"pq" } else { c"auto" }),
+            (c"target-peak", &peak),
+            (c"hdr-reference-white", &white),
             (c"hwdec", c"auto"),
             (c"ao", c"wasapi"),
             (c"scale", kernel(&settings.scale)),
@@ -172,11 +212,15 @@ impl Player {
         }
         // SAFETY: live client, static log level, then exactly one initialization.
         unsafe {
-            p.check(
-                (p.api.request_log_messages)(handle, c"warn".as_ptr()),
-                c"log",
-            )?;
+            p.check((p.api.request_log_messages)(handle, c"v".as_ptr()), c"log")?;
             p.check((p.api.initialize)(handle), c"initialize")?;
+        }
+        for (id, name) in [(1, c"frame-drop-count"), (2, c"decoder-frame-drop-count")] {
+            p.check(
+                // SAFETY: static name, MPV_FORMAT_INT64 and a client-local reply ID.
+                unsafe { (p.api.observe_property)(handle, id, name.as_ptr(), 4) },
+                name,
+            )?;
         }
         let raw = p.address()? as Handle;
         // SAFETY: the pinned build's force-window=immediate creates the VO
@@ -187,6 +231,16 @@ impl Player {
         if p.chain.is_none() {
             return Err("D3D11 composition swap chain unavailable".into());
         }
+        // Capture the engine's SetColorSpace1 result at initialization only.
+        // No file has been opened, so there are no transport events to retain.
+        while let Some(event) = p.next_event()? {
+            if event == Event::Shutdown {
+                return Err("mpv stopped during startup".into());
+            }
+        }
+        // SAFETY: live initialized handle and static level string.
+        let log_status = unsafe { (p.api.request_log_messages)(handle, c"warn".as_ptr()) };
+        p.check(log_status, c"log")?;
         // SAFETY: the box allocation is stable even if Player moves.
         unsafe {
             (p.api.set_wakeup_callback)(
@@ -248,6 +302,121 @@ impl Player {
             Some(value)
         }
     }
+    /// Engine-reported counts. Keep the last known values when tracks disappear at EOF.
+    pub fn drops(&self) -> [Option<i64>; 2] {
+        self.drops
+    }
+
+    /// Return playback speed as a multiplier when readable.
+    pub fn speed(&self) -> Option<f64> {
+        self.property(c"speed")?.parse().ok()
+    }
+    /// Submit one interactive seek without stalling Win32 dispatch. Key repeat
+    /// cannot queue additional work until mpv replies.
+    pub fn seek_interactive(&mut self, seconds: i32) -> Result<(), String> {
+        Command::Seek(seconds).validate()?;
+        if self.seek_pending {
+            return Ok(());
+        }
+        let offset = CString::new(seconds.to_string()).map_err(|e| e.to_string())?;
+        let args = [
+            c"seek".as_ptr(),
+            offset.as_ptr(),
+            c"relative+exact".as_ptr(),
+            std::ptr::null(),
+        ];
+        // SAFETY: mpv parses the null-terminated argv before returning. The
+        // only retained identifier is a numeric cookie, never a Rust address.
+        let status = unsafe { (self.api.command_async)(self.handle, 3, args.as_ptr()) };
+        self.check(status, c"seek")?;
+        self.seek_pending = true;
+        Ok(())
+    }
+    /// Check renderer feedback before continuing an HDR session.
+    pub fn targets_pq(&self) -> bool {
+        self.property(c"video-target-params/gamma").as_deref() == Some("pq")
+            && self.property(c"video-target-params/primaries").as_deref() == Some("bt.2020")
+    }
+
+    /// Restore a position after a presentation reset, once the file has loaded.
+    pub fn resume_at(&mut self, seconds: f64) -> Result<(), String> {
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err("invalid resume position".into());
+        }
+        self.command(&["seek", &seconds.to_string(), "absolute+exact"])
+    }
+
+    /// Emit one opt-in capability report from the current DLL.
+    pub fn capabilities(&self) {
+        for key in [
+            c"mpv-version",
+            c"ffmpeg-version",
+            c"option-info/vo/choices",
+            c"option-info/gpu-api/choices",
+            c"option-info/gpu-context/choices",
+            c"option-info/d3d11-output-csp/choices",
+            c"option-info/tone-mapping/choices",
+            c"option-info/target-trc/choices",
+        ] {
+            eprintln!(
+                "event=capability key={key:?} value={:?}",
+                self.property(key)
+            );
+        }
+    }
+    /// Snapshot stream and renderer metadata. No player property is synthesized.
+    pub fn describe(&self) {
+        let decoder = self.decoder();
+        let path = decode_path(decoder.as_deref());
+        let pixel = self.property(c"video-params/pixelformat");
+        let hw_pixel = self.property(c"video-params/hw-pixelformat");
+        let depth = surface_depth(hw_pixel.as_deref().or(pixel.as_deref()));
+        eprintln!(
+            "event=decode path={path} surface_bits={depth:?} pixel={pixel:?} hw_pixel={hw_pixel:?}"
+        );
+        for key in [
+            c"filename",
+            c"current-tracks/video/codec",
+            c"current-tracks/video/codec-profile",
+            c"video-params/w",
+            c"video-params/h",
+            c"container-fps",
+            c"hwdec-current",
+            c"hwdec-interop",
+            c"current-vo",
+            c"gpu-api",
+            c"gpu-context",
+            c"video-params/colormatrix",
+            c"video-params/colorlevels",
+            c"video-params/primaries",
+            c"video-params/gamma",
+            c"video-params/max-luma",
+            c"video-params/max-cll",
+            c"video-params/max-fall",
+            c"video-target-params/primaries",
+            c"video-target-params/gamma",
+            c"video-target-params/max-luma",
+            c"current-ao",
+            c"current-tracks/audio/codec",
+            c"audio-out-params/samplerate",
+            c"audio-out-params/channels",
+            c"display-fps",
+            c"estimated-display-fps",
+        ] {
+            eprintln!("event=property key={key:?} value={:?}", self.property(key));
+        }
+    }
+    /// Point sample. A/V sync is in seconds and unavailable without both streams.
+    pub fn sample(&self) {
+        eprintln!(
+            "event=sample position={:?} avsync={:?} speed={:?} drops={:?} decoder_drops={:?}",
+            self.position(),
+            self.property(c"avsync").and_then(|s| s.parse::<f64>().ok()),
+            self.speed(),
+            self.drops[0],
+            self.drops[1]
+        );
+    }
     /// Actual decoder selection after playback restart, including software fallback.
     pub fn decoder(&self) -> Option<String> {
         self.property(c"hwdec-current")
@@ -307,8 +476,24 @@ fn dimensions((width, height): (u32, u32)) -> Result<CString, String> {
     }
     CString::new(format!("{width}x{height}")).map_err(|e| e.to_string())
 }
+fn decode_path(method: Option<&str>) -> &'static str {
+    match method {
+        Some("no") => "software",
+        Some(s) if s.ends_with("-copy") => "copy-back",
+        Some("d3d11va" | "nvdec" | "vaapi" | "vulkan" | "dxva2") => "native",
+        _ => "unknown",
+    }
+}
+fn surface_depth(pixel: Option<&str>) -> Option<u8> {
+    match pixel? {
+        "nv12" | "yuv420p" | "yuvj420p" | "yuv444p" => Some(8),
+        "p010" | "p010le" | "yuv420p10" | "yuv420p10le" => Some(10),
+        _ => None,
+    }
+}
 impl Playback for Player {
     fn open(&mut self, media: &Media) -> Result<(), String> {
+        self.drops = [None; 2];
         self.command(&["loadfile", media.path(), "replace"])
     }
     fn send(&mut self, command: Command) -> Result<(), String> {
@@ -318,6 +503,9 @@ impl Playback for Player {
                 self.command(&["seek", &seconds.to_string(), "relative+exact"])
             }
             Command::Volume(percent) => self.command(&["set", "volume", &percent.to_string()]),
+            Command::Speed(steps) => {
+                self.command(&["set", "speed", &(f64::from(steps) / 4.0).to_string()])
+            }
         }
     }
     fn next_event(&mut self) -> Result<Option<Event>, String> {
@@ -332,12 +520,27 @@ impl Playback for Player {
                     // SAFETY: LOG_MESSAGE carries three terminated strings first.
                     unsafe {
                         let log = &*e.data.cast::<LogPrefix>();
+                        let level = CStr::from_ptr(log.level);
+                        let text = CStr::from_ptr(log.text);
+                        if matches!(level.to_bytes(), b"v" | b"info" | b"status")
+                            && !text
+                                .to_bytes()
+                                .starts_with(b"Swapchain successfully configured")
+                        {
+                            continue;
+                        }
                         eprintln!(
                             "level={:?} module={:?} message={:?}",
-                            CStr::from_ptr(log.level),
+                            level,
                             CStr::from_ptr(log.module),
-                            CStr::from_ptr(log.text)
+                            text
                         );
+                    }
+                }
+                5 if e.userdata == 3 => {
+                    self.seek_pending = false;
+                    if let Err(error) = self.check(e.error, c"seek") {
+                        eprintln!("level=warn event=seek_failed error={error:?}");
                     }
                 }
                 7 => {
@@ -352,6 +555,16 @@ impl Playback for Player {
                 8 => return Ok(Some(Event::Loaded)),
                 17 => return Ok(Some(Event::VideoChanged)),
                 21 => return Ok(Some(Event::Restart)),
+                22 if matches!(e.userdata, 1 | 2) && !e.data.is_null() => {
+                    // SAFETY: PROPERTY_CHANGE carries mpv_event_property. Copy its
+                    // value only for MPV_FORMAT_INT64 before the next wait.
+                    unsafe {
+                        let change = &*e.data.cast::<Property>();
+                        if change.format == 4 && !change.data.is_null() {
+                            self.drops[e.userdata as usize - 1] = Some(*change.data.cast::<i64>());
+                        }
+                    }
+                }
                 24 => return Err("libmpv event queue overflow".into()),
                 _ => continue,
             }
@@ -362,6 +575,15 @@ impl Playback for Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn path_and_depth_are_conservative() {
+        assert_eq!(decode_path(Some("d3d11va-copy")), "copy-back");
+        assert_eq!(decode_path(Some("d3d11va")), "native");
+        assert_eq!(decode_path(Some("no")), "software");
+        assert_eq!(decode_path(None), "unknown");
+        assert_eq!(surface_depth(Some("p010")), Some(10));
+        assert_eq!(surface_depth(Some("d3d11")), None);
+    }
     #[test]
     fn api_and_size() {
         assert!(compatible(0x20007).is_ok());

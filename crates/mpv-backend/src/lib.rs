@@ -2,4 +2,4 @@
 mod ffi;
 mod loader;
 
-pub use ffi::Player;
+pub use ffi::{Output, Player};
