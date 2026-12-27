@@ -1,0 +1,24 @@
+name: Windows x64
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2025
+    env:
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      RUSTFLAGS: "-C target-cpu=x86-64"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install stable MSVC toolchain
+        shell: pwsh
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --component rustfmt,clippy --target x86_64-pc-windows-msvc
+      - name: Verify x64 compiler and linker
+        shell: pwsh
+        run: ./scripts/environment.ps1
+      - name: Check, test and validate both x64 builds
+        shell: pwsh
+        run: ./scripts/build.ps1
+      # No uploads or deployment until license review and hardware validation.
