@@ -1,0 +1,4 @@
+scale = "spline36"
+chroma = "bicubic"
+effects = "balanced"
+deband = false

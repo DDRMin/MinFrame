@@ -1,0 +1,7 @@
+/target/
+/native/
+*.pdb
+*.mp4
+*.dll
+*.exe
+*.etl

@@ -1,0 +1,4 @@
+scale = "ewa_lanczos"
+chroma = "spline36"
+effects = "full"
+deband = false

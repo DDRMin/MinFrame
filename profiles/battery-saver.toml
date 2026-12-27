@@ -1,0 +1,4 @@
+scale = "bilinear"
+chroma = "bilinear"
+effects = "minimal"
+deband = false
