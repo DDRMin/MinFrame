@@ -1,0 +1,30 @@
+# Dependencies and release gate
+
+## Development pin
+
+The installed x64 package matched the SHA-256 in [mpv-player release metadata](https://github.com/mpv-player/mpv/releases/tag/git-release) on 2026-12-27. The [exact ZIP](https://github.com/mpv-player/mpv/releases/download/git-release/libmpv-v0.42.0-dev-g5338090df-52123054167-x86_64-w64-mingw32-lgpl.zip) is a rolling development artifact and may expire. Never silently substitute a newer build.
+
+| Input | SHA-256 |
+| --- | --- |
+| libmpv-v0.42.0-dev-g5338090df-52123054167-x86_64-w64-mingw32-lgpl.zip | `a59064a3426502267a8da1e02f70b9f1b87fd57497a18de928dd367e9edd4194` |
+| libmpv-2.dll | `e09a64bea72838a051e621794e38b049434094981396a6b305a8b745634f2c33` |
+| include/mpv/client.h | `ba4e134b75ad48ccda90c56292b04a5222b815795682bfb946300ab6edbbb12a` |
+
+The ZIP is already at target/audit/libmpv.zip on the original machine. The header and DLL matched the archive byte for byte. [mpv source](https://github.com/mpv-player/mpv/tree/5338090dfa2481ae6097ec998b514516c5bd3f7c) reports v0.42.0-dev-g5338090df and client API 2.7 at runtime. The build inventory names [FFmpeg](https://github.com/FFmpeg/FFmpeg/tree/a37b4b5101bc0900e54d1d017bc31b345572cec7), libplacebo 7.420.0 and libass 0.17.5. Its x86_64-w64-mingw32 GCC 16.2.0 DLL works through the Windows C ABI with our MSVC executable. Only the DLL is staged locally. No JARs, import archive, command-line FFmpeg or external codecs are shipped.
+
+For a fresh checkout obtain the exact official ZIP in a trusted directory, verify the archive with `Get-FileHash -Algorithm SHA256` before extraction, then run `scripts/stage.ps1 -Dll 'path\to\libmpv-2.dll'` after building. The script checks machine type and hash. Use the same -Dll argument with smoke.ps1. Keep a trusted copy outside Cargo output. If unavailable, builds and unit tests still work. Playback needs a reviewed replacement.
+
+For updates compare build-details.md and [client.h](https://github.com/mpv-player/mpv/blob/5338090dfa2481ae6097ec998b514516c5bd3f7c/include/mpv/client.h), check exports, `dumpbin /headers` and `/dependents`, instruction baseline, script defaults, version, renderer lifetime and property behavior. Re-audit all components and retain source/build evidence. Update both loader and staging pins, rerun tests and repeat the physical display matrix.
+
+## Rust and tools
+
+Cargo.lock pins the Rust graph. windows supplies native bindings. serde and toml constrain profile data. sha2 verifies the reviewed image. The local Gyan FFmpeg build and FFprobe are only for test fixtures. No optional profiler or Python runtime is an application dependency.
+
+## Distribution is blocked pending review
+
+- [mpv copyright](https://github.com/mpv-player/mpv/blob/master/Copyright) describes GPLv2+ by default and an LGPL path excluding GPL-only sources. The build flag and asset label alone are insufficient evidence.
+- Check [FFmpeg's licensing guidance](https://ffmpeg.org/legal.html) for enabled libraries, GPL-only code, version 3 options and nonfree restrictions. A GPL build needs a compatible distribution strategy. Do not distribute nonredistributable builds.
+- Review [libplacebo LGPL](https://github.com/haasn/libplacebo/blob/master/LICENSE), the [libass ISC notice](https://github.com/libass/libass/blob/master/COPYING) and all transitive notices. The local build-details.md includes many build packages and does not establish exactly what was linked.
+- Before redistribution, inventory actual linked and bundled code, settle applicable versions, preserve notices, supply required corresponding source, modifications and build/relink materials, and review replacement and reverse-engineering rights. The development hash pin prevents dropping in a modified compatible DLL. Resolve that under the applicable [LGPL terms](https://github.com/mpv-player/mpv/blob/master/LICENSE.LGPL) before relying on dynamic linking for compliance. Review codec patents and Rust dependency notices as well.
+
+No MinFrame license has been chosen. DDRMin must review the final license and third-party distribution plan.

@@ -1,0 +1,15 @@
+# Local audit · 2026-12-27
+
+The directory initially contained only target/audit (existing media, DXDiag, sources, probes and SDK archive). Preserve it. It is ignored and cargo clean would delete it. No Git metadata was present. Git 2.56.1.windows.2 works.
+
+## Build requirements
+
+- Windows 11 Home Single Language build 26300. Rustup under %USERPROFILE%\.cargo\bin, stable x86_64-pc-windows-msvc only. rustc 1.101.0 (4fe83d837, LLVM 23.1.8), Cargo 1.101.0, rustfmt 1.12.0 and Clippy 0.1.101 responded. The launch environment lacked recent user PATH changes. Prepending the registered user PATH for this session restored tools.
+- vswhere found %ProgramFiles(x86)%\Microsoft Visual Studio\18\BuildTools, VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64. CL 19.52.37032, dumpbin 14.52.37032.0. rustc rebuilt and ran the 64-bit pointer assertion with the MSVC linker. SDK under %ProgramFiles(x86)%\Windows Kits\10, bin versions 10.0.26100.0 and 10.0.28000.0. Both x64 DXC and FXC from 28000 compiled a pixel shader (SM6 and SM5 respectively).
+- Playback requires the DLL in [dependencies](DEPENDENCIES.md). Existing target/audit/mpv has the DLL and include/mpv/client.h. dumpbin confirmed AMD64 PE32+ and Windows system/API-set imports. Archive SHA-256 matched upstream release metadata. DLL and header matched ZIP entries. An x64 ctypes probe with System32 dependency search returned API 2.7, initialized gpu-next with D3D11 composition at 960×540, exposed a nonzero display-swapchain and terminated. mpv warned it could not query swap chain output information. HDR remains unvalidated.
+
+## Device and optional tools
+
+- Existing target/audit/dxdiag.txt (20:41 local, CIM unavailable in sandbox) reports AMD Ryzen AI 7 350, Radeon 860M driver 32.0.32031.5009, 32768 MB RAM (30506 MB OS-visible), Lenovo HDR display 2880×1800 at 120 Hz, BT.2020/PQ capability, advanced color supported. Active HDR not established. DXVA lists H.264, HEVC Main/Main10, VP9 profiles 0/2 and AV1 profile 0. These are advertised capabilities. Free space via Get-PSDrive at audit was ~40 GiB on D and ~176 GiB on C.
+- Python 3.15.3 under %LOCALAPPDATA%\Programs\Python\Python315. Gyan FFmpeg 9.1 full build under %LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_*\ffmpeg-9.1-full_build\bin. FFprobe read the existing 6 s AVC High 720p30 clip. These are development tools only.
+- System32 WPR 10.0.26100 enumerated profiles. No WPA, xperf, RenderDoc or D3D11 debug layers / DXGI debug DLL found in standard locations. Graphics Tools and full Windows Performance Toolkit functionality unconfirmed. AMD-private PresentMon-x64.exe in %ProgramFiles%\AMD\CNext\CNext only, not tested as an independent CLI. No optional profiler is required to build. No system changes made.
