@@ -1,0 +1,310 @@
+[matrix]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=capability key="mpv-version" value=Some("mpv v0.42.0-dev-g5338090df")
+event=capability key="ffmpeg-version" value=Some("git-2026-12-27-a37b4b5")
+event=capability key="option-info/vo/choices" value=Some("gpu-next,gpu,sdl,libmpv,null,image,tct,sixel,kitty,lavc")
+event=capability key="option-info/gpu-api/choices" value=Some("auto,d3d11,vulkan,opengl")
+event=capability key="option-info/gpu-context/choices" value=Some("auto,d3d11,winvk,win,dxinterop")
+event=capability key="option-info/d3d11-output-csp/choices" value=Some("auto,srgb,linear,pq,bt.2020")
+event=capability key="option-info/tone-mapping/choices" value=Some("auto,clip,mobius,reinhard,hable,gamma,linear,spline,bt.2390,bt.2446a,st2094-40,st2094-10")
+event=capability key="option-info/target-trc/choices" value=Some("auto,bt.1886,srgb,linear,gamma1.8,gamma2.0,gamma2.2,gamma2.4,gamma2.6,gamma2.8,prophoto,pq,hlg,v-log,s-log1,s-log2,st428,scrgb")
+event=restart elapsed_ms=446 open_ms=224 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10598
+event=restart elapsed_ms=10703 open_ms=103 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("main10.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(98) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=14847
+event=restart elapsed_ms=14991 open_ms=143 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.04)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("hevc4k.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(102) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=19142
+event=restart elapsed_ms=19447 open_ms=304 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("hdr10.mkv")
+event=property key="video-params/max-luma" value=Some("1000.000000")
+event=property key="video-params/max-cll" value=Some("1000.000000")
+event=property key="video-params/max-fall" value=Some("400.000000")
+event=eof presents=Some(122) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=23611
+event=restart elapsed_ms=23800 open_ms=188 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.02)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("hlg.mkv")
+event=property key="video-params/max-luma" value=Some("1000.000000")
+event=property key="video-params/max-cll" value=Some("0.000000")
+event=property key="video-params/max-fall" value=Some("0.000000")
+event=eof presents=Some(201) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=27967
+event=restart elapsed_ms=28047 open_ms=79 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("av1.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(98) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=32189
+event=restart elapsed_ms=32291 open_ms=102 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("vp9.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=36466
+level="error" module="ffmpeg/video" message="h264: Failed setup for format d3d11: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg/video" message="h264: Failed setup for format d3d11: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg/video" message="h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg" message="CUDA: Cannot load nvcuda.dll\n"
+level="error" module="ffmpeg" message="CUDA: Could not dynamically load CUDA\n"
+event=restart elapsed_ms=36662 open_ms=196 hwdec=Some("no") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=software surface_bits=Some(8) pixel=Some("yuv420p") hw_pixel=None
+event=property key="filename" value=Some("full.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(122) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=40825
+level="error" module="ffmpeg/video" message="h264: Failed setup for format d3d11: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg/video" message="h264: Failed setup for format d3d11: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg/video" message="h264: Failed setup for format dxva2_vld: hwaccel initialisation returned error.\n"
+level="error" module="ffmpeg/video" message="h264: no frame!\n"
+level="error" module="ffmpeg" message="CUDA: Cannot load nvcuda.dll\n"
+level="error" module="ffmpeg" message="CUDA: Could not dynamically load CUDA\n"
+event=restart elapsed_ms=40990 open_ms=164 hwdec=Some("no") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=software surface_bits=Some(8) pixel=Some("yuv420p") hw_pixel=None
+event=property key="filename" value=Some("limited.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(122) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=45151
+event=restart elapsed_ms=45259 open_ms=108 hwdec=Some("no") ao=Some("wasapi") position=Some(0.04)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=software surface_bits=Some(8) pixel=Some("yuv420p") hw_pixel=None
+event=property key="filename" value=Some("software.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=eof presents=Some(102) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=49406
+[repeat]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=471 open_ms=231 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(239) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=4648
+event=restart elapsed_ms=4706 open_ms=55 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=8880
+event=restart elapsed_ms=8941 open_ms=58 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.017)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=13115
+event=restart elapsed_ms=13179 open_ms=61 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=17355
+event=restart elapsed_ms=17419 open_ms=61 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=21595
+event=restart elapsed_ms=21656 open_ms=57 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.017)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=25832
+event=restart elapsed_ms=25891 open_ms=54 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=30065
+event=restart elapsed_ms=30137 open_ms=68 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(241) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=34317
+[controls-0]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=425 open_ms=201 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=492 open_ms=268 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=51334 confirmed=true
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=876x496 requested_space=0 present_supported=true
+event=eof presents=Some(180) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3572
+[controls-1]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=422 open_ms=211 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=493 open_ms=282 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=56254 confirmed=true
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=876x496 requested_space=0 present_supported=true
+event=eof presents=Some(180) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3563
+[controls-2]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=435 open_ms=211 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=502 open_ms=277 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=53746 confirmed=true
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=876x496 requested_space=0 present_supported=true
+event=eof presents=Some(180) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3578
+[controls-3]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=408 open_ms=204 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=rebuild output=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=780 open_ms=575 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.0)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restored seconds=0.033 paused=false
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=798 open_ms=594 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.067)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=875 open_ms=671 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.1)
+event=seek_restart latency_us=67622 confirmed=true
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=876x496 requested_space=0 present_supported=true
+event=eof presents=Some(182) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3888
+[keys]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=capability key="mpv-version" value=Some("mpv v0.42.0-dev-g5338090df")
+event=capability key="ffmpeg-version" value=Some("git-2026-12-27-a37b4b5")
+event=capability key="option-info/vo/choices" value=Some("gpu-next,gpu,sdl,libmpv,null,image,tct,sixel,kitty,lavc")
+event=capability key="option-info/gpu-api/choices" value=Some("auto,d3d11,vulkan,opengl")
+event=capability key="option-info/gpu-context/choices" value=Some("auto,d3d11,winvk,win,dxinterop")
+event=capability key="option-info/d3d11-output-csp/choices" value=Some("auto,srgb,linear,pq,bt.2020")
+event=capability key="option-info/tone-mapping/choices" value=Some("auto,clip,mobius,reinhard,hable,gamma,linear,spline,bt.2390,bt.2446a,st2094-40,st2094-10")
+event=capability key="option-info/target-trc/choices" value=Some("auto,bt.1886,srgb,linear,gamma1.8,gamma2.0,gamma2.2,gamma2.4,gamma2.6,gamma2.8,prophoto,pq,hlg,v-log,s-log1,s-log2,st428,scrgb")
+event=restart elapsed_ms=432 open_ms=214 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=683 open_ms=465 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(5.047)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=rebuild output=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=1136 open_ms=918 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.0)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=restored seconds=5.047 paused=true
+level="warn" module="mkv" message="Discarding potentially broken or useless index.\n"
+event=restart elapsed_ms=1276 open_ms=1058 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(5.088)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+[minframe-1]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=488 open_ms=245 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=11130
+[minframe-2]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=526 open_ms=313 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10678
+[minframe-3]
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=restart elapsed_ms=440 open_ms=220 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10725
+[mpv-1]
+AO: [wasapi] 48000Hz stereo 2ch float
+VO: [gpu-next] 1920x1080 d3d11[nv12]
+decoder=d3d11va
+Exiting... (End of file)
+[mpv-2]
+AO: [wasapi] 48000Hz stereo 2ch float
+VO: [gpu-next] 1920x1080 d3d11[nv12]
+decoder=d3d11va
+Exiting... (End of file)
+[mpv-3]
+AO: [wasapi] 48000Hz stereo 2ch float
+VO: [gpu-next] 1920x1080 d3d11[nv12]
+decoder=d3d11va
+Exiting... (End of file)
