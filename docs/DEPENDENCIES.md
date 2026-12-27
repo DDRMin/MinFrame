@@ -18,6 +18,8 @@ For updates compare build-details.md and [client.h](https://github.com/mpv-playe
 
 ## Rust and tools
 
+Phase 2 adds windows-rs feature bindings for display configuration, D3D11, process and system information. No new runtime package is required. The installed mpv header SHA-256 still matches the pin. Keep the application manifest when changing build systems.
+
 Cargo.lock pins the Rust graph. windows supplies native bindings. serde and toml constrain profile data. sha2 verifies the reviewed image. The local Gyan FFmpeg build and FFprobe are only for test fixtures. No optional profiler or Python runtime is an application dependency.
 
 ## Distribution is blocked pending review
@@ -28,3 +30,7 @@ Cargo.lock pins the Rust graph. windows supplies native bindings. serde and toml
 - Before redistribution, inventory actual linked and bundled code, settle applicable versions, preserve notices, supply required corresponding source, modifications and build/relink materials, and review replacement and reverse-engineering rights. The development hash pin prevents dropping in a modified compatible DLL. Resolve that under the applicable [LGPL terms](https://github.com/mpv-player/mpv/blob/master/LICENSE.LGPL) before relying on dynamic linking for compliance. Review codec patents and Rust dependency notices as well.
 
 No MinFrame license has been chosen. DDRMin must review the final license and third-party distribution plan.
+
+## Standalone comparison only
+
+The ignored benchmark directory used the [official x64 MSVC mpv ZIP](https://github.com/mpv-player/mpv/releases/download/git-release/mpv-v0.42.0-dev-g5338090df-52123054167-x86_64-pc-windows-msvc.zip). The downloaded archive matched the GitHub asset SHA-256 `22fa8b68f3c13b67aacc9b644177a6f9e2a79de6fbce66e16f33aeaf9c573626`. Verify that digest before extracting mpv.exe and vulkan-1.dll to target/phase2/standalone. The benchmark script checks both file hashes and x64 headers before comparison. The executable reported the same mpv revision, libplacebo 7.420.0 and FFmpeg 7bf528d. This is a separate reference player, never loaded or launched by MinFrame. Do not distribute this archive. If the rolling release expires, review a new comparator before changing the pins.

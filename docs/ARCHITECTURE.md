@@ -19,9 +19,9 @@ apps/windows (CLI, lifecycle, Win32 pump, DirectComposition)
     └── player-core
 ```
 
-The core forbids unsafe Rust. It resolves typed TOML profiles at build inclusion and parses the selected one at launch. A local regular file becomes a literal UTF-8 argument. Client commands and copied events are independent of Windows. Application errors terminate the single-file session through Result. Desktop-specific composition handoff stays outside the shared trait.
+The core forbids unsafe Rust. It embeds typed TOML profiles and parses the selected one at launch. Each regular local file becomes a literal UTF-8 argument. Client commands and copied events are independent of Windows. The desktop validates the entire input list and opens one file per EOF in the same client. Application errors return through Result. Desktop-specific composition handoff stays outside the shared trait.
 
-The UI thread owns the HWND, COM apartment, client and visual tree. A libmpv wakeup on a foreign thread posts a value-only message. No client calls occur inside that callback. The blocking GetMessage loop drains zero-timeout events to NONE after notification. mpv event memory expires at the next wait. No extra application worker or render timer runs. Synchronous controls may stall on a slow source, which needs stress testing.
+The UI thread owns the HWND, COM apartment, client and visual tree. A libmpv wakeup on a foreign thread posts a value-only message. No client calls occur inside that callback. The blocking GetMessage loop drains zero-timeout events to NONE, including after EOF. mpv event memory expires at the next wait. The player observes drop counters and copies the last readable values. At most one asynchronous keyboard seek is outstanding. Other controls and diagnostic readbacks are synchronous. The opt-in diagnostic timer is 1 Hz and has no role in presentation. No additional application worker is required.
 
 ## Presentation
 
@@ -33,7 +33,9 @@ local media → FFmpeg via libmpv → hardware decode where available
 
 mpv creates the device, acquires surfaces, scales and presents. The app requests `hwdec=auto`, permits software decode, and never maps a frame. The prototype does not establish a guarantee of zero internal copies. WASAPI is selected by mpv option. No application render API context or duplicated presentation loop exists.
 
-The client requests `force-window=immediate` with real pixel dimensions before loading media. The pinned implementation exposes a borrowed address. MinFrame takes a COM reference while idle, then binds a visual with [SetContent](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-idcompositionvisual-setcontent). Later addresses are compared only. See [ADR 002](decisions/002-composition.md). Resize, DPI and display messages trigger size and device checks. Skip zero-sized surfaces. Fullscreen saves placement and removes window chrome. Detected device loss or chain replacement currently ends the session with a diagnostic. Recovery requires reopening.
+The client requests `force-window=immediate` with real pixel dimensions before loading media. The pinned implementation exposes a borrowed address. MinFrame takes a COM reference while idle, then binds a visual with [SetContent](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-idcompositionvisual-setcontent). Later addresses are compared only. See [ADR 002](decisions/002-composition.md). Resize, DPI and display messages trigger size and device checks. Skip zero-sized surfaces. Fullscreen saves placement and removes window chrome.
+
+The Windows adapter queries monitor identity, DXGI output colour and DisplayConfig before initialization. A target change, detected device loss or replacement requests a bounded whole-session rebuild and seek. The HWND and COM apartment outlive each session. See [ADR 003](decisions/003-monitor-and-recovery.md) and [rendering](RENDERING.md) for HDR policy and the limits of recovery.
 
 Shutdown detaches and commits the visual tree, releases composition references, unregisters the wakeup, releases the retained chain, terminates the client, unloads its library, closes the file guard, destroys the HWND and uninitializes COM. The stable callback allocation outlives termination.
 

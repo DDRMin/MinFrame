@@ -25,6 +25,8 @@ Use the stock target directory for the scripts. Run smoke separately with a phys
 
 ## Source inventory
 
+Phase 2 adds apps/windows/minframe.manifest and src/desktop/display.rs, extends the CLI, dispatcher, native bindings and command model, and keeps validation tools under scripts. See [benchmark commands](BENCHMARKING.md#reproduce) for media.py, validate.py, keys.py, benchmark.ps1, summarize.py, cycles.ps1 and sample-player.ps1. The reproducible outputs live in benchmarks/2026-12-27. Read [RENDERING.md](RENDERING.md) and [ADR 003](decisions/003-monitor-and-recovery.md) before changing target colour or session lifetime.
+
 | Location | Files and purpose |
 | --- | --- |
 | Root | Cargo.toml, Cargo.lock, rust-toolchain.toml, .gitignore, AGENTS.md, README.md |

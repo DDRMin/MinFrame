@@ -1,5 +1,11 @@
 # Local audit · 2026-12-27
 
+## Phase 2 additions
+
+Launch checks confirmed a native AMD64 process with no WOW64 translation. During the final paired trials 81–84 loaded images per MinFrame snapshot and 92 per mpv snapshot checked as AMD64 PE32+ from module files. These are point-in-time inventories. The only staged third-party library remains the pinned libmpv. A fresh DXGI/DisplayConfig query confirmed 2880×1800 at 120 Hz, 10 bpc and Advanced Color disabled. The active GPU counters expose 3D, copy and Video Codec Engine. Administrator elevation, drivers and display settings were not needed.
+
+No standalone mpv was found on PATH. A matching verified upstream comparator was staged only in target/phase2/standalone. Registry and file checks found MPC-HC 2.8.6 x64 under %ProgramFiles%\MPC-HC with MPCVR\MpcVideoRenderer64.ax and PotPlayerMini64.exe under %ProgramFiles%\DAUM\PotPlayer. Their active settings were not changed or measured.
+
 The directory initially contained only target/audit (existing media, DXDiag, sources, probes and SDK archive). Preserve it. It is ignored and cargo clean would delete it. No Git metadata was present. Git 2.56.1.windows.2 works.
 
 ## Build requirements

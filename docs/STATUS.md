@@ -1,19 +1,27 @@
-# MinFrame 0.1.0-dev · 2026-12-27
+# MinFrame 0.1.0-dev · Phase 2 · 2026-12-27
 
-A working single-file Windows x64 prototype. The repository contains source and build instructions. Native binaries and generated media stay outside Git. See [file inventory](DEVELOPMENT.md) and [run instructions](../README.md).
+Working Windows 11 x64 technical player. Read [rendering](RENDERING.md), [measurements](BENCHMARKING.md), [reproduction steps](DEVELOPMENT.md) and [open work](ROADMAP.md). Native binaries and generated fixtures stay outside Git.
 
-## Completed and verified locally
+## Completed
 
-- **A · Audit.** Rust, MSVC link/run, shader compilers, DXDiag, FFmpeg/FFprobe, archive, DLL, C header and live API checked. See [environment](ENVIRONMENT.md).
-- **B · Workspace.** Stable Rust 2024, three crates, locked dependencies, compile guards and Windows x64 CI definition. Intel/AMD baseline and runtime feature detection documented in [architecture](ARCHITECTURE.md). See [GitHub Actions](https://github.com/DDRMin/MinFrame/actions/workflows/windows-x64.yml) for hosted checks.
-- **C · Engine.** Pinned AMD64 PE32+ DLL, API 2.7, restricted dependency search, private FFI and RAII, typed commands and wake-driven events. Verified missing DLL diagnostic and exit code 1 before staging. No global mpv config or auto-loaded external scripts.
-- **D · Desktop prototype.** Local file argument, Win32, gpu-next D3D11 composition, keyboard controls, resize and fullscreen. Current UI is a titled window with keyboard hints. No file picker or polished overlay.
-- **E · Validation.** Environment probe and build scripts passed. cargo fmt --all -- --check, cargo check --workspace, cargo clippy --workspace --all-targets -- -D warnings, cargo test --workspace (8 passed), debug build and cargo build --release succeeded. Both binaries and staged DLL verified AMD64 PE32+. The missing, truncated, wrong-machine, wrong-hash and API checks use unit tests or a missing-file launch. No incompatible executable was run.
-- All three profiles played synthetic H.264 with D3D11VA and WASAPI. 1080p60 and 4K60 AVC input and software FFV1 also reached EOF. Smoke verified pause/volume/resume readback, a seek restart, fullscreen calls, resize to matching DXGI dimensions, advancing presentations and normal process exit. Automated controls call the same backend and window functions as the keyboard. Physical keys, audible output and visual fidelity remain unchecked. See [measurements](BENCHMARKING.md).
+- Retained the Rust 2024 workspace, x64 guards, verified loader and idle COM handoff. Added IsWow64Process2, the Windows compatibility manifest, monitor-aware target policy, DXGI device/chain checks and bounded whole-session recreation. See [ADR 003](decisions/003-monitor-and-recovery.md).
+- Playback supports multiple local arguments sequentially, pause/resume, volume, relative seeking, speed in quarter steps, fullscreen and window resizing. Keyboard seeks are asynchronous with one outstanding request. Drain through MPV_EVENT_NONE after EOF to avoid losing the next file's notification. Only dispatch MinFrame timers for its own HWND.
+- Press I for one diagnostic snapshot. --diagnostics adds runtime capability/stream reports, one-second playback and DXGI count samples. Normal playback has no diagnostic timer. Ctrl-free keyboard shortcuts are listed in [README](../README.md).
+- Added FFmpeg fixture generation, FFprobe assertions, desktop playback, simulated keyboard and recovery scripts, per-process measurements, comparison helpers and [saved evidence](../benchmarks/2026-12-27/summary.csv).
 
-## Limitations and next actions
+## Verified locally
 
-1. mpv logs **Failed to query swap chain's output information** in composition mode. Playback continues. Monitor colour and luminance, HDR, black levels, wide gamut, multi-monitor and DPI transitions are unverified. Make output detection and real-display validation the next milestone.
-2. The [composition decision](decisions/002-composition.md) relies on the pinned idle VO. Detected device invalidation or chain change requires reopening. No automatic recovery, no fallback renderer for unsupported D3D11, and no injected device-loss test. Test long seeks, modal resizing, repeated teardown and shutdown under load.
-3. GPU vendor coverage is AMD only. Intel, baseline-only x64 hardware, sustained frame pacing, power and startup targets, reference-player comparisons and leak tracing remain open. No Linux frontend, final controls, accessibility integration, adaptive optimization or packaging yet.
-4. The [loader decision](decisions/001-native-loading.md) pins a rolling official archive. Local copies are in ignored target/audit. Protect them from cargo clean. No mandatory local build blocker. Distribution requires [dependency and license review](DEPENDENCIES.md), including compliant replacement of the development DLL pin.
+The unchanged baseline first passed 8 tests, both builds and the release smoke. The updated release passed rustfmt, cargo check, Clippy with warnings denied, 11 tests and both MSVC x64 builds. The player reported AMD64 without WOW64. Process snapshots checked x64 module headers. No hosted CI run was performed. This checkout began Phase 2 one commit ahead of origin/main with the workflow local.
+
+- Ten generated clips played sequentially. H.264 High, HEVC Main and Main 10, VP9 and AV1 used native D3D11VA. FFV1 and the two lossless H.264 ramps used software fallback. WASAPI opened for all ten. Zero reported VO and decoder drops in that matrix. [Per-stream results](../benchmarks/2026-12-27/matrix.csv).
+- HDR was off. PQ and HLG input resulted in a reported BT.709 gamma 2.2 target. The 10-bit flip chain logged successful RGB_FULL_G22_NONE_P709 configuration. No physical colour or HDR-on validation.
+- Four independent transport tests including one forced rebuild, the original 720p smoke, a Win32 key/close test and eight consecutive VP9 plays completed. The key test rebuilt a paused session near five seconds and resumed it. A deliberate rebuild exercises the normal teardown path, not a driver reset.
+- Short matched AVC trials ran on AC against standalone mpv at the same mpv revision. Retained post-EOF working set exceeded the 100 MiB stretch goal. See [benchmark caveats](BENCHMARKING.md).
+
+## Known issues and release blockers
+
+1. mpv still logs an output-information error because the composition chain lacks an HWND. The host independently maps its HWND to DXGI and supplies settings. Verify HDR-on, target luminance, display moves, DPI, suspend and actual GPU removal. No calibrated black-level, Dolby Vision or HDR claim.
+2. The lossless patterns trigger noisy D3D11/DXVA2 and missing CUDA diagnostics before software fallback. Some Matroska seeks log an index warning. The tested seeks reached the requested positions. Investigate these before treating all warning output as actionable failures.
+3. Recovery is bounded and depends on detectable events. A silent GPU stall may require R or reopening. Modal sizing can defer dispatch. Ordinary close and EOF work, long-term stability, leak freedom and sustained 4K60 are unproven. A/V values are engine samples on silent tracks.
+4. Intel and older baseline CPUs, true cold launch, watts, scan-out intervals and third-party renderer comparisons remain open. Hardware and settings were left unchanged. No installed profiler or missing Linux implementation blocks local Windows compilation.
+5. Preserve target/audit. Distribution is blocked on [licensing and replacement review](DEPENDENCIES.md). No final UI, installer, services or automation were added. Next prioritize [manual display validation](RENDERING.md#manual-display-checks), timing traces and retained memory analysis.
