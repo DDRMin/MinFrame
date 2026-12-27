@@ -44,6 +44,8 @@ pub enum Command {
     Pause(bool),
     Seek(i32),
     Volume(u8),
+    /// Speed in quarter steps from 0.25× to 4×.
+    Speed(u8),
 }
 impl Command {
     /// Keep user volume below amplification and reject nonsensical seeks.
@@ -51,6 +53,7 @@ impl Command {
         match self {
             Self::Volume(101..) => Err("volume outside 0..100".into()),
             Self::Seek(0) => Err("empty seek".into()),
+            Self::Speed(0 | 17..) => Err("speed outside 0.25x..4x".into()),
             _ => Ok(self),
         }
     }
@@ -118,6 +121,9 @@ mod tests {
     }
     #[test]
     fn invalid_commands() {
+        assert!(Command::Speed(0).validate().is_err());
+        assert!(Command::Speed(17).validate().is_err());
+        assert!(Command::Speed(4).validate().is_ok());
         assert!(Command::Seek(0).validate().is_err());
         assert!(Command::Seek(-5).validate().is_ok());
         assert!(Command::Volume(101).validate().is_err());
