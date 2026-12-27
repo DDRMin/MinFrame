@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/player-core"]
+members = ["crates/player-core", "crates/mpv-backend"]
 resolver = "3"
 
 [workspace.package]
@@ -7,6 +7,10 @@ version = "0.1.0-dev"
 edition = "2024"
 authors = ["DDRMin"]
 publish = false
+
+[workspace.dependencies]
+player-core = { path = "crates/player-core" }
+windows = "0.62.2"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
