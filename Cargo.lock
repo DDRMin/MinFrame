@@ -85,6 +85,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "minframe"
+version = "0.1.0-dev"
+dependencies = [
+ "mpv-backend",
+ "player-core",
+ "windows",
+]
+
+[[package]]
 name = "mpv-backend"
 version = "0.1.0-dev"
 dependencies = [
