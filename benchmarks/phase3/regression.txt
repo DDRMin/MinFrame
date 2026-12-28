@@ -1,0 +1,51 @@
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=822 open_ms=587 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10769
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=795 open_ms=566 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10743
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=794 open_ms=574 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10741
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=440 open_ms=236 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.017)
+event=restart elapsed_ms=500 open_ms=295 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=49159 confirmed=true
+event=eof presents=Some(179) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3437
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=470 open_ms=271 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=restart elapsed_ms=534 open_ms=335 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=51209 confirmed=true
+event=eof presents=Some(179) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3468
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=435 open_ms=230 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.017)
+event=restart elapsed_ms=495 open_ms=291 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.067)
+event=seek_restart latency_us=50533 confirmed=true
+event=eof presents=Some(179) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3431
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=431 open_ms=227 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=rebuild output=Sdr
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=827 open_ms=624 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.0)
+event=restored seconds=0.033 paused=false
+event=restart elapsed_ms=846 open_ms=643 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.05)
+event=restart elapsed_ms=924 open_ms=721 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.1)
+event=seek_restart latency_us=70480 confirmed=true
+event=eof presents=Some(180) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3830
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=465 open_ms=256 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=restart elapsed_ms=682 open_ms=473 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(5.047)
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=rebuild output=Sdr
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=1160 open_ms=951 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.0)
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=restored seconds=5.047 paused=true
+event=restart elapsed_ms=1300 open_ms=1091 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(5.088)
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=restart elapsed_ms=499 open_ms=157 hwdec=Some("no") ao=None position=Some(0.0)
+event=decode path=software surface_bits=Some(10) pixel=Some("yuv444p10") hw_pixel=None
+event=eof presents=Some(12) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=11457

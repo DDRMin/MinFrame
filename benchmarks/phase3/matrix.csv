@@ -1,0 +1,11 @@
+filename,current-tracks/video/codec,container-fps,bits,path,hwdec-current,video-params/primaries,video-params/gamma,video-params/colorlevels,video-target-params/primaries,video-target-params/gamma,current-ao,open_ms,presents,drops,decoder_drops,mean_present_ms,sync_samples,max_abs_av_ms
+avc.mkv,h264,23.976025,8.0,native,d3d11va,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,573,240.0,0.0,0.0,41.713,10,0.079
+main10.mkv,hevc,24.000000,10.0,native,d3d11va,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,128,97.0,0.0,0.0,41.625,4,0.072
+hevc4k.mkv,hevc,25.000000,8.0,native,d3d11va,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,201,101.0,0.0,0.0,40.027,4,0.079
+hdr10.mkv,hevc,30.000000,10.0,native,d3d11va,bt.2020,pq,limited,bt.709,gamma2.2,wasapi,298,122.0,0.0,0.0,33.753,4,0.089
+hlg.mkv,hevc,50.000000,10.0,native,d3d11va,bt.2020,hlg,limited,bt.709,gamma2.2,wasapi,262,200.0,0.0,0.0,19.947,4,0.02
+av1.mkv,av1,24.000000,8.0,native,d3d11va,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,113,97.0,0.0,0.0,42.183,4,0.062
+vp9.mkv,vp9,60.000004,8.0,native,d3d11va,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,148,241.0,0.0,0.0,16.628,4,0.021
+full.mkv,h264,30.000000,8.0,software,no,bt.709,bt.1886,full,bt.709,bt.1886,wasapi,249,122.0,0.0,0.0,33.356,4,0.062
+limited.mkv,h264,30.000000,8.0,software,no,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,208,121.0,0.0,0.0,33.444,4,0.071
+software.mkv,ffv1,25.000000,8.0,software,no,bt.709,bt.1886,limited,bt.709,bt.1886,wasapi,146,101.0,0.0,0.0,39.867,4,0.085

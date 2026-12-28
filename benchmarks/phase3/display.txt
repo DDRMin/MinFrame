@@ -1,0 +1,192 @@
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+event=restart elapsed_ms=929 open_ms=575 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=decode path=native surface_bits=Some(8) pixel=Some("d3d11") hw_pixel=Some("nv12")
+event=property key="filename" value=Some("avc.mkv")
+event=property key="current-tracks/video/codec" value=Some("h264")
+event=property key="current-tracks/video/codec-profile" value=Some("High")
+event=property key="video-params/w" value=Some("1920")
+event=property key="video-params/h" value=Some("1080")
+event=property key="container-fps" value=Some("23.976025")
+event=property key="hwdec-current" value=Some("d3d11va")
+event=property key="hwdec-interop" value=Some("d3d11va")
+event=property key="current-vo" value=Some("gpu-next")
+event=property key="gpu-api" value=Some("d3d11")
+event=property key="gpu-context" value=Some("d3d11")
+event=property key="video-params/colormatrix" value=Some("bt.709")
+event=property key="video-params/colorlevels" value=Some("limited")
+event=property key="video-params/primaries" value=Some("bt.709")
+event=property key="video-params/gamma" value=Some("bt.1886")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=property key="video-target-params/primaries" value=Some("bt.709")
+event=property key="video-target-params/gamma" value=Some("bt.1886")
+event=property key="video-target-params/max-luma" value=Some("203.000000")
+event=property key="video-target-params/min-luma" value=Some("0.203000")
+event=property key="video-target-params/colorlevels" value=Some("full")
+event=property key="video-params/min-luma" value=None
+event=property key="target-peak" value=Some("auto")
+event=property key="hdr-reference-white" value=Some("auto")
+event=property key="target-colorspace-hint-mode" value=Some("target")
+event=property key="target-colorspace-hint" value=Some("no")
+event=property key="tone-mapping" value=Some("auto")
+event=property key="dither-depth" value=Some("auto")
+event=property key="video-sync" value=Some("audio")
+event=property key="current-ao" value=Some("wasapi")
+event=property key="current-tracks/audio/codec" value=Some("aac")
+event=property key="audio-out-params/samplerate" value=Some("48000")
+event=property key="audio-out-params/channels" value=Some("stereo")
+event=property key="display-fps" value=None
+event=property key="estimated-display-fps" value=None
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10877
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+event=restart elapsed_ms=1006 open_ms=663 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.033)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("hdr10.mkv")
+event=property key="current-tracks/video/codec" value=Some("hevc")
+event=property key="current-tracks/video/codec-profile" value=Some("Main 10")
+event=property key="video-params/w" value=Some("3840")
+event=property key="video-params/h" value=Some("2160")
+event=property key="container-fps" value=Some("30.000000")
+event=property key="hwdec-current" value=Some("d3d11va")
+event=property key="hwdec-interop" value=Some("d3d11va")
+event=property key="current-vo" value=Some("gpu-next")
+event=property key="gpu-api" value=Some("d3d11")
+event=property key="gpu-context" value=Some("d3d11")
+event=property key="video-params/colormatrix" value=Some("bt.2020-ncl")
+event=property key="video-params/colorlevels" value=Some("limited")
+event=property key="video-params/primaries" value=Some("bt.2020")
+event=property key="video-params/gamma" value=Some("pq")
+event=property key="video-params/max-luma" value=Some("1000.000000")
+event=property key="video-params/max-cll" value=Some("1000.000000")
+event=property key="video-params/max-fall" value=Some("400.000000")
+event=property key="video-target-params/primaries" value=Some("bt.709")
+event=property key="video-target-params/gamma" value=Some("gamma2.2")
+event=property key="video-target-params/max-luma" value=Some("203.000000")
+event=property key="video-target-params/min-luma" value=Some("0.203000")
+event=property key="video-target-params/colorlevels" value=Some("full")
+event=property key="video-params/min-luma" value=Some("0.000100")
+event=property key="target-peak" value=Some("auto")
+event=property key="hdr-reference-white" value=Some("auto")
+event=property key="target-colorspace-hint-mode" value=Some("target")
+event=property key="target-colorspace-hint" value=Some("no")
+event=property key="tone-mapping" value=Some("auto")
+event=property key="dither-depth" value=Some("auto")
+event=property key="video-sync" value=Some("audio")
+event=property key="current-ao" value=Some("wasapi")
+event=property key="current-tracks/audio/codec" value=Some("aac")
+event=property key="audio-out-params/samplerate" value=Some("48000")
+event=property key="audio-out-params/channels" value=Some("stereo")
+event=property key="display-fps" value=None
+event=property key="estimated-display-fps" value=None
+event=eof presents=Some(120) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=4958
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+event=restart elapsed_ms=993 open_ms=653 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.04)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("hlg.mkv")
+event=property key="current-tracks/video/codec" value=Some("hevc")
+event=property key="current-tracks/video/codec-profile" value=Some("Main 10")
+event=property key="video-params/w" value=Some("1920")
+event=property key="video-params/h" value=Some("1080")
+event=property key="container-fps" value=Some("50.000000")
+event=property key="hwdec-current" value=Some("d3d11va")
+event=property key="hwdec-interop" value=Some("d3d11va")
+event=property key="current-vo" value=Some("gpu-next")
+event=property key="gpu-api" value=Some("d3d11")
+event=property key="gpu-context" value=Some("d3d11")
+event=property key="video-params/colormatrix" value=Some("bt.2020-ncl")
+event=property key="video-params/colorlevels" value=Some("limited")
+event=property key="video-params/primaries" value=Some("bt.2020")
+event=property key="video-params/gamma" value=Some("hlg")
+event=property key="video-params/max-luma" value=Some("1000.000000")
+event=property key="video-params/max-cll" value=Some("0.000000")
+event=property key="video-params/max-fall" value=Some("0.000000")
+event=property key="video-target-params/primaries" value=Some("bt.709")
+event=property key="video-target-params/gamma" value=Some("gamma2.2")
+event=property key="video-target-params/max-luma" value=Some("203.000000")
+event=property key="video-target-params/min-luma" value=Some("0.203000")
+event=property key="video-target-params/colorlevels" value=Some("full")
+event=property key="video-params/min-luma" value=Some("0.000001")
+event=property key="target-peak" value=Some("auto")
+event=property key="hdr-reference-white" value=Some("auto")
+event=property key="target-colorspace-hint-mode" value=Some("target")
+event=property key="target-colorspace-hint" value=Some("no")
+event=property key="tone-mapping" value=Some("auto")
+event=property key="dither-depth" value=Some("auto")
+event=property key="video-sync" value=Some("audio")
+event=property key="current-ao" value=Some("wasapi")
+event=property key="current-tracks/audio/codec" value=Some("aac")
+event=property key="audio-out-params/samplerate" value=Some("48000")
+event=property key="audio-out-params/channels" value=Some("stereo")
+event=property key="display-fps" value=None
+event=property key="estimated-display-fps" value=None
+event=eof presents=Some(199) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=4953
+event=architecture machine=amd64 wow64=false
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+level="error" module="vo/gpu-next/d3d11" message="Failed to query swap chain\'s output information\n"
+level="v" module="vo/gpu-next/d3d11" message="Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!\n"
+event=initialized engine=Some("mpv v0.42.0-dev-g5338090df") vo=Some("gpu-next") api=2.7
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=display pixels=2880x1800 hz=Some(120.0) advanced=Some(false) desktop_pq=false dxgi_space=0 bpc=10 max_nits=1107 min_nits=0.0001 white_nits=Some(80) white_level=Some(1000) target=Sdr
+event=restart elapsed_ms=920 open_ms=569 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.017)
+event=swapchain api=d3d11 format=24 buffers=3 effect=3 pixels=1096x616 requested_space=0 present_supported=true output_hwnd=Some(false) alpha=0
+event=decode path=native surface_bits=Some(10) pixel=Some("d3d11") hw_pixel=Some("p010")
+event=property key="filename" value=Some("av160.mkv")
+event=property key="current-tracks/video/codec" value=Some("av1")
+event=property key="current-tracks/video/codec-profile" value=Some("Main")
+event=property key="video-params/w" value=Some("3840")
+event=property key="video-params/h" value=Some("2160")
+event=property key="container-fps" value=Some("60.000004")
+event=property key="hwdec-current" value=Some("d3d11va")
+event=property key="hwdec-interop" value=Some("d3d11va")
+event=property key="current-vo" value=Some("gpu-next")
+event=property key="gpu-api" value=Some("d3d11")
+event=property key="gpu-context" value=Some("d3d11")
+event=property key="video-params/colormatrix" value=Some("bt.709")
+event=property key="video-params/colorlevels" value=Some("limited")
+event=property key="video-params/primaries" value=Some("bt.709")
+event=property key="video-params/gamma" value=Some("bt.1886")
+event=property key="video-params/max-luma" value=None
+event=property key="video-params/max-cll" value=None
+event=property key="video-params/max-fall" value=None
+event=property key="video-target-params/primaries" value=Some("bt.709")
+event=property key="video-target-params/gamma" value=Some("bt.1886")
+event=property key="video-target-params/max-luma" value=Some("203.000000")
+event=property key="video-target-params/min-luma" value=Some("0.203000")
+event=property key="video-target-params/colorlevels" value=Some("full")
+event=property key="video-params/min-luma" value=None
+event=property key="target-peak" value=Some("auto")
+event=property key="hdr-reference-white" value=Some("auto")
+event=property key="target-colorspace-hint-mode" value=Some("target")
+event=property key="target-colorspace-hint" value=Some("no")
+event=property key="tone-mapping" value=Some("auto")
+event=property key="dither-depth" value=Some("auto")
+event=property key="video-sync" value=Some("audio")
+event=property key="current-ao" value=Some("wasapi")
+event=property key="current-tracks/audio/codec" value=Some("aac")
+event=property key="audio-out-params/samplerate" value=Some("48000")
+event=property key="audio-out-params/channels" value=Some("stereo")
+event=property key="display-fps" value=None
+event=property key="estimated-display-fps" value=None
+event=eof presents=Some(359) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=6888

@@ -21,7 +21,7 @@ CASES = [
 ]
 CODECS = dict(libx264="h264", libx265="hevc", libsvtav1="av1", **{"libvpx-vp9":"vp9", "ffv1":"ffv1"})
 
-def generate(case, verify_only):
+def generate(case, verify_only, *, crf=None, vfr=False):
     name, size, fps, encoder, fmt, trc, seconds = case
     path = OUT / (name + ".mkv")
     hdr = trc != "bt709"
@@ -45,15 +45,18 @@ def generate(case, verify_only):
                 "-metadata:s:a:0","language=eng","-metadata:s:a:1","language=fra"]
     cmd += ["-t",str(seconds),"-c:a","aac","-c:v",encoder,"-pix_fmt",fmt,
             "-color_range",levels,"-color_primaries",prim,"-color_trc",trc,"-colorspace",matrix]
+    if vfr:
+        # Alternate one-second sections at 60 and 30 fps, keeping original PTS.
+        cmd += ["-vf", "select='if(mod(floor(t),2),not(mod(n,2)),1)'", "-fps_mode", "vfr"]
     if encoder == "libx265":
         params = "pools=4:frame-threads=2:log-level=error"
-        if name == "hdr10":
+        if trc == "smpte2084":
             params += ":hdr10=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400"
-        cmd += ["-preset","ultrafast","-crf","28","-x265-params",params]
+        cmd += ["-preset","ultrafast","-crf",str(crf if crf is not None else 28),"-x265-params",params]
     elif encoder == "libx264":
         cmd += ["-preset","veryfast","-crf","0" if name in ("full","limited") else "22"]
     elif encoder == "libsvtav1":
-        cmd += ["-preset","12","-crf","38","-svtav1-params","lp=4"]
+        cmd += ["-preset","12","-crf",str(crf if crf is not None else 38),"-svtav1-params","lp=4"]
     elif encoder == "libvpx-vp9":
         cmd += ["-deadline","realtime","-cpu-used","8","-row-mt","1","-b:v","2M"]
     if not verify_only:
@@ -67,13 +70,20 @@ def generate(case, verify_only):
                 "color_transfer":trc,"color_space":matrix,"width":int(size.split("x")[0]),
                 "height":int(size.split("x")[1])}
     failures = [k for k,v in expected.items() if video.get(k)!=v]
-    if Fraction(video["avg_frame_rate"])!=Fraction(fps) or video["pix_fmt"].replace("yuvj","yuv")!=fmt:
+    if vfr:
+        pts = [round(float(f["pts_time"])*1000) for f in probe("-select_streams","v:0","-show_frames")["frames"]]
+        gaps = {b-a for a,b in zip(pts,pts[1:])}
+        if len(pts)!=45*seconds or not (gaps & {16,17} and gaps & {33,34} and gaps <= {16,17,33,34}):
+            failures.append("variable timestamps")
+    elif Fraction(video["avg_frame_rate"])!=Fraction(fps):
+        failures.append("frame rate")
+    if video["pix_fmt"].replace("yuvj","yuv")!=fmt:
         failures.append("rate/format")
     if sum(s["codec_type"]=="audio" for s in streams)!=(2 if name=="avc" else 1) or sum(s["codec_type"]=="subtitle" for s in streams)!=int(name=="avc"):
         failures.append("tracks")
     if abs(float(data["format"]["duration"])-seconds)>.15:
         failures.append("duration")
-    if name=="hdr10":
+    if trc=="smpte2084":
         frames = probe("-select_streams","v:0","-read_intervals","%+#8","-show_frames")["frames"]
         side = {s["side_data_type"]:s for f in frames for s in f.get("side_data_list",[])}
         if int(side.get("Content light level metadata",{}).get("max_content",0))!=1000 or "Mastering display metadata" not in side:

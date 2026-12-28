@@ -1,0 +1,9 @@
+player,phase,run,samples,cpu_pct,private_mib,working_mib,videodecode,codec,render,copy
+minframe,play,1,6,0.226,208.0267,121.5567,,7.4237,2.6335,0.0
+minframe,play,2,6,0.2856,205.3033,121.575,,7.3134,2.5468,0.0
+minframe,play,3,6,0.3262,208.565,121.5517,,7.4389,2.8249,0.0
+minframe,play,pooled,18,0.2793,207.2983,121.5611,,7.392,2.6684,0.0
+minframe,idle,1,2,0.0,187.06,100.55,,0.0,0.0,0.0
+minframe,idle,2,3,0.0,185.03,101.0567,,0.0,0.0,0.0
+minframe,idle,3,3,0.0,189.4,100.96,,0.0,0.0,0.0
+minframe,idle,pooled,8,0.0,187.1763,100.8937,,0.0,0.0,0.0
