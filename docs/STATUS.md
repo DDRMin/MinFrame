@@ -1,5 +1,13 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-28
 
+## Playback and popup motion · 2026-12-28
+
+The Play triangle now splits into rounded Pause bars and joins back up. An interrupted transition resumes from the current shape. Popups scale and lift from their anchor, crossfade on navigation, and honor reduced and disabled motion. See [animation timings](ANIMATIONS.md).
+
+The locked x64 gate passed with 29 Rust tests, Clippy, debug and release builds and PE checks. All 14 UI launches passed, including rapid toggles, popup reversal and menu navigation. Dialog, preset, UI Automation and 720p smoke tests passed. A local recording of the release client confirmed intermediate glyph and audio popup frames on the SDR desktop at 175% scaling.
+
+[Four 4K60 HEVC trials](../benchmarks/ui/motion-latency.csv) reported zero renderer and decoder drops. Median menu open dispatch to commit was 1.899 ms with motion and 2.324 ms with motion off, eight opens per mode. This excludes composition and scanout. Actual 120 Hz cadence, HDR output, manual Snap hover and mixed-monitor behavior remain unverified. The known mpv output-query warning persists.
+
 ## Caption and restore · 2026-12-28
 
 The custom title bar now uses a shared 30-unit height and 42-unit buttons. Playback keeps the centered filename without the extension, and the idle title retains the DDRMin credit. The maximize button uses native hit testing for Snap, client capture for cancellation and live window state for its Restore icon and accessible label. Restoring a settings category now applies the same choices as a fresh install for that category. The x64 build gate passed with 27 tests. Native message tests verified HTMAXBUTTON, release outside, maximize and return to the original client size at 175% Windows scaling, both idle and during playback. Manual Snap hover and mixed-monitor checks remain open.

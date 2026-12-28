@@ -1,6 +1,10 @@
 # Motion and visibility
 
-Use elapsed seconds. DirectComposition evaluates a cubic ease-out opacity curve for the transport, popup, tip and custom title entrance. Default entrance is 185 ms or 85 ms for tips. Exit for controls, tips and menus uses 140 ms with one cleanup wake after the curve. No per-frame mpv command or video invalidation. Re-entry can restart a fade. Menu navigation replaces content and fades in the new page over 115 ms.
+The main play/pause control uses two filled Direct2D paths. Their quadratic corners touch to form the play triangle, then separate and round into pause bars. The 240 ms transition follows elapsed time. A reversal samples the current shape and shortens the remaining duration. New panels start at the current state. The transport surface updates while the shape changes. No video readback or mpv redraw is needed.
+
+DirectComposition runs popup opacity, scale and vertical movement together. At normal speed a popup grows from 94.5% at the invoking control and travels up to seven logical units over 230 ms. The group includes both the clipped video backdrop and foreground. A page change brings in the next page over 175 ms and retains at most one departing page for 125 ms, outside hit testing and accessibility. The full Appearance workspace fades in place. Battery Saver and Reduced omit popup displacement and scaling.
+
+Transport and custom title entrances take 185 ms. Tips take 85 ms. Closing controls, tips and menus takes 140 ms. The UI schedules a cleanup wake after exit. Reopening an exiting popup starts from an estimate of current opacity. The UI clock and compositor commit can differ by a frame.
 
 Short hover, keyboard selection, press and slider handle transitions use the portable elapsed-time easing function and request an update only while unfinished. Windows message timer granularity can limit these local transitions below panel refresh. The app does not force a high-resolution timer. Speed is selectable from 50% to 200%. Reduced caps base duration at 85 ms. Off uses immediate state changes. OS restrictions take priority.
 

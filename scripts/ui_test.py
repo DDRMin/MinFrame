@@ -134,6 +134,18 @@ def main():
             if name=="large":size(1590,990)
             shot(name)
             if name=="liquid":shot("liquid2")
+    with launch("motion","avc","layout=4\nmaterial=1\nchrome=1\nmotion=1\nvisibility=1") as (log,key,post,size,shot):
+        # Reverse the glyph mid-animation, then dismiss and reopen an entering popup.
+        for _ in range(4):
+            key(32)
+            time.sleep(.09)
+        for k in (0x5d,27,0x5d,40,40,40,13,27):
+            key(k)
+            time.sleep(.07)
+        time.sleep(.45)
+        events=log.read_text(encoding="utf8")
+        assert events.count("event=action id=Button(Play)")==4
+        assert "menu=Some(Settings)" in events and "stage=Playing" in events.split("event=action")[-1]
     with launch("styles","avc","material=1\nchrome=1\nvisibility=1") as (log,key,post,size,shot):
         # Physical client 1096x668. Appearance fits this window at one pixel per logical unit.
         key(0x5d)

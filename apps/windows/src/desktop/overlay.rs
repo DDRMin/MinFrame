@@ -27,6 +27,7 @@ pub struct Feedback {
     previous: [Option<Action>; 3],
     current: [Option<Action>; 3],
     amount: f32,
+    pub pause: f32,
 }
 impl Feedback {
     pub fn weight(&self, action: Option<Action>, index: usize) -> f32 {
@@ -38,6 +39,9 @@ impl Feedback {
         old + (new - old) * self.amount
     }
 }
+mod motion;
+use motion::{Morph, Reveal};
+
 struct Layer {
     group: IDCompositionVisual,
     surface: IDCompositionSurface,
@@ -47,9 +51,11 @@ struct Layer {
     palette: Palette,
     states: [Option<Action>; 3],
     motion: bool,
+    reveal: Reveal,
     preview: Option<Material>,
     exit: Option<Instant>,
     feedback: Feedback,
+    play: Morph,
     transition: Option<(Instant, u32)>,
 }
 #[derive(Default)]
@@ -58,6 +64,7 @@ pub struct Overlay {
     painter: Option<Painter>,
     layers: Vec<Layer>,
     menu: Option<Menu>,
+    outgoing: Option<Layer>,
 }
 fn factory(device: &IDCompositionDevice) -> Result<IDCompositionSurfaceFactory> {
     // SAFETY: own a separate UI device. No access to mpv's immediate context.
@@ -79,28 +86,6 @@ fn factory(device: &IDCompositionDevice) -> Result<IDCompositionSurfaceFactory> 
         device
             .cast::<IDCompositionDevice2>()?
             .CreateSurfaceFactory(&d2d)
-    }
-}
-fn fade(device: &IDCompositionDevice, v: &IDCompositionVisual, ms: u32, enter: bool) -> Result<()> {
-    if ms == 0 {
-        return Ok(());
-    }
-    let t = ms as f32 / 1000.;
-    let (start, dir) = if enter { (0., 1.) } else { (1., -1.) };
-    // SAFETY: DWM owns the animation clock. Group retains the animation after commit.
-    unsafe {
-        let curve = device.CreateAnimation()?;
-        curve.AddCubic(
-            0.,
-            start,
-            3. * dir / t,
-            -3. * dir / (t * t),
-            dir / (t * t * t),
-        )?;
-        curve.End(t as f64, start + dir)?;
-        let effect = device.CreateEffectGroup()?;
-        effect.SetOpacity(&curve)?;
-        v.SetEffect(&effect)
     }
 }
 const PAD: f32 = 12.;
@@ -181,9 +166,11 @@ impl Layer {
                     && u.dashboard()
                     && p.kind == Kind::Popup)
                     .then(|| u.policy.material(&u.a, false)),
+                reveal: Reveal::new(p, u, s),
                 motion: u.policy.duration(&u.a, 100) != 0,
                 exit: None,
                 feedback: Feedback::default(),
+                play: Morph::new(u.stage, Instant::now()),
                 transition: None,
             })
         }
@@ -234,14 +221,52 @@ impl Overlay {
         let mut structure = false;
         let mut next = None;
         let dashboard = u.dashboard();
+        let reduced = u.policy.battery || u.a.get(Key::Motion) == 2;
+        if self.outgoing.is_some()
+            && (menu.is_none()
+                || u.policy.duration(&u.a, 100) == 0
+                || self.outgoing.as_ref().is_some_and(|page| {
+                    page.scale != s
+                        || page.exit.is_none_or(|end| end <= now)
+                        || u.policy.no_blur
+                            && matches!(page.panel.material, Material::Frosted | Material::Liquid)
+                }))
+        {
+            self.outgoing = None;
+            structure = true;
+        }
         let mut remaining = std::mem::take(&mut self.layers);
         for p in &u.frame.panels {
-            let old = remaining
+            let mut old = remaining
                 .iter()
                 .position(|l| l.panel.kind == p.kind)
                 .map(|i| remaining.remove(i));
             let navigate = p.kind == Kind::Popup && page_changed;
             let enter = navigate || old.as_ref().is_none_or(|l| l.exit.is_some());
+            let from = old
+                .as_ref()
+                .filter(|l| l.exit.is_some() && !navigate)
+                .map_or(0., |l| l.reveal.value(now));
+            if navigate {
+                // Keep at most one outgoing page. It no longer accepts input.
+                self.outgoing = None;
+                let ms = u.policy.duration(&u.a, 125);
+                if ms > 0
+                    && let Some(mut page) = old.take()
+                    && page.scale == s
+                    && (!u.policy.no_blur
+                        || !matches!(page.panel.material, Material::Liquid | Material::Frosted))
+                {
+                    let visible = page.reveal.value(now);
+                    if reduced {
+                        page.reveal.limit_motion();
+                    }
+                    page.reveal
+                        .animate(device, &page.group, now, ms, visible, 0.)?;
+                    page.exit = Some(now + Duration::from_millis(ms.into()));
+                    self.outgoing = Some(page);
+                }
+            }
             let stable = old.filter(|l| {
                 l.preview
                     == (u.playing() && !u.policy.no_blur && dashboard && p.kind == Kind::Popup)
@@ -268,12 +293,12 @@ impl Overlay {
             let mut layer = if let Some(mut l) = stable {
                 let motion = u.policy.duration(&u.a, 100) != 0;
                 if !motion && l.motion {
-                    // SAFETY: stop an in-flight entrance when switching motion off.
-                    unsafe { l.group.SetEffect(None)? }
+                    l.reveal.animate(device, &l.group, now, 0, 1., 1.)?;
                     changed = true;
                 }
                 l.motion = motion;
                 if l.transition.is_none()
+                    && l.play.ms == 0
                     && l.panel == *p
                     && l.states == states
                     && l.style == u.a
@@ -287,7 +312,7 @@ impl Overlay {
                 if self.factory.is_none() {
                     self.factory = Some(factory(device)?)
                 }
-                let l = Layer::new(
+                let mut l = Layer::new(
                     view,
                     self.factory
                         .as_ref()
@@ -297,25 +322,34 @@ impl Overlay {
                     s,
                 )?;
                 if enter && p.kind != Kind::Home {
-                    fade(
-                        device,
-                        &l.group,
-                        u.policy.duration(
-                            &u.a,
-                            if p.kind == Kind::Tip {
-                                85
-                            } else if navigate {
-                                115
-                            } else {
-                                185
-                            },
-                        ),
-                        true,
-                    )?
+                    let base = match p.kind {
+                        Kind::Tip => 85,
+                        Kind::Popup if navigate => 175,
+                        Kind::Popup => 230,
+                        _ => 185,
+                    };
+                    let ms = u.policy.duration(&u.a, base);
+                    if reduced {
+                        l.reveal.limit_motion();
+                    }
+                    l.reveal.animate(device, &l.group, now, ms, from, 1.)?;
                 }
                 structure = true;
                 l
             };
+            if p.kind == Kind::Transport
+                && p.nodes
+                    .iter()
+                    .any(|n| n.action == Some(Button::Play.into()))
+            {
+                layer.feedback.pause =
+                    layer
+                        .play
+                        .update(u.stage, u.policy.duration(&u.a, 240), now);
+                if layer.play.ms > 0 {
+                    next = Some(12);
+                }
+            }
             if layer.states != states {
                 let duration = u
                     .policy
@@ -355,7 +389,11 @@ impl Overlay {
                     || !matches!(l.panel.material, Material::Liquid | Material::Frosted))
             {
                 if l.exit.is_none() {
-                    fade(device, &l.group, ms, false)?;
+                    let visible = l.reveal.value(now);
+                    if reduced {
+                        l.reveal.limit_motion();
+                    }
+                    l.reveal.animate(device, &l.group, now, ms, visible, 0.)?;
                     l.exit = Some(now + Duration::from_millis(ms as u64));
                     changed = true;
                 }
@@ -368,11 +406,20 @@ impl Overlay {
             }
             structure = true
         }
+        if let Some(end) = self.outgoing.as_ref().and_then(|l| l.exit) {
+            let delay = end.saturating_duration_since(now).as_millis() as u32 + 1;
+            next = Some(next.unwrap_or(delay).min(delay));
+        }
         // SAFETY: update the tree atomically. Unchanged panels keep their surfaces.
         unsafe {
             if structure {
                 view.root.RemoveAllVisuals()?;
                 for layer in &self.layers {
+                    if layer.panel.kind == Kind::Popup
+                        && let Some(old) = &self.outgoing
+                    {
+                        view.root.AddVisual(&old.group, false, None)?;
+                    }
                     view.root.AddVisual(&layer.group, false, None)?
                 }
             }

@@ -73,6 +73,50 @@ impl Canvas<'_> {
         }
         Ok(())
     }
+    /// Two clockwise paths share a small overlap at the play endpoint.
+    /// Interpolate the corner tangents too, so the tip opens into a round bar.
+    pub(super) fn play_pause(&self, r: Rect, t: f32, ink: u32) -> Result<()> {
+        let scale = (r.h / 36.).clamp(0.78, 1.06) * (1. - 0.2 * t * (1. - t));
+        let point = |x: f32, y: f32, px: f32, py: f32| Vector2 {
+            X: r.x + r.w * 0.5 + scale * (x + (px - x) * t),
+            Y: r.y + r.h * 0.5 + scale * (y + (py - y) * t),
+        };
+        // SAFETY: synchronous fill with one closed, locally owned geometry.
+        // Winding fill joins the touching contours without an antialiasing seam.
+        unsafe {
+            let path = self.dc.GetFactory()?.CreatePathGeometry()?;
+            let sink = path.Open()?;
+            sink.SetFillMode(D2D1_FILL_MODE_WINDING);
+            let corner = |point1, point2| {
+                sink.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT { point1, point2 })
+            };
+            sink.BeginFigure(point(-9., -8., -8., -7.5), D2D1_FIGURE_BEGIN_FILLED);
+            corner(point(-9., -13., -8., -10.), point(-4.5, -10.5, -5.5, -10.));
+            sink.AddLine(point(1., -7.25, -4.8, -10.));
+            corner(point(1., -7.25, -2.3, -10.), point(1., -7.25, -2.3, -7.5));
+            sink.AddLine(point(1., 7.25, -2.3, 7.5));
+            corner(point(1., 7.25, -2.3, 10.), point(1., 7.25, -4.8, 10.));
+            sink.AddLine(point(-4.5, 10.5, -5.5, 10.));
+            corner(point(-9., 13., -8., 10.), point(-9., 8., -8., 7.5));
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+
+            sink.BeginFigure(point(-1., -8.43, 2.3, -7.5), D2D1_FIGURE_BEGIN_FILLED);
+            corner(point(-1., -8.43, 2.3, -10.), point(-1., -8.43, 4.8, -10.));
+            sink.AddLine(point(9., -2.5, 5.5, -10.));
+            corner(point(11.2, -1.2, 8., -10.), point(11.2, 0., 8., -7.5));
+            sink.AddLine(point(11.2, 0., 8., 7.5));
+            corner(point(11.2, 1.2, 8., 10.), point(9., 2.5, 5.5, 10.));
+            sink.AddLine(point(-1., 8.43, 4.8, 10.));
+            corner(point(-1., 8.43, 2.3, 10.), point(-1., 8.43, 2.3, 7.5));
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink.Close()?;
+            let brush = &self.painter.brush;
+            brush.SetColor(&color(ink, 1.));
+            self.dc.FillGeometry(&path, brush, None);
+        }
+        Ok(())
+    }
+
     pub(super) fn skip(&self, r: Rect, back: bool, bar: bool, ink: u32) -> Result<()> {
         let dir = if back { -1. } else { 1. };
         let cx = r.x + r.w / 2.;
@@ -92,30 +136,9 @@ impl Canvas<'_> {
         unsafe {
             let path = self.dc.GetFactory()?.CreatePathGeometry()?;
             let sink = path.Open()?;
-            if self.a.wide() && !bar && half >= 9. {
-                sink.BeginFigure(point(-9., -8.), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: point(-9., -11.),
-                    point2: point(-7., -12.),
-                    point3: point(-4.5, -10.5),
-                });
-                sink.AddLine(point(9., -2.5));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: point(11.8, -1.),
-                    point2: point(11.8, 1.),
-                    point3: point(9., 2.5),
-                });
-                sink.AddLine(point(-4.5, 10.5));
-                sink.AddBezier(&D2D1_BEZIER_SEGMENT {
-                    point1: point(-7., 12.),
-                    point2: point(-9., 11.),
-                    point3: point(-9., 8.),
-                });
-            } else {
-                sink.BeginFigure(point(-half, -half), D2D1_FIGURE_BEGIN_FILLED);
-                sink.AddLine(point(half - 1., 0.));
-                sink.AddLine(point(-half, half));
-            }
+            sink.BeginFigure(point(-half, -half), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(point(half - 1., 0.));
+            sink.AddLine(point(-half, half));
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             sink.Close()?;
             let brush = &self.painter.brush;

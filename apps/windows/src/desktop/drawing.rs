@@ -503,18 +503,16 @@ impl Canvas<'_> {
             {
                 self.media_icon(r, n.action, fg)?
             }
-            Face::Icon(_) if primary && liquid && u.stage == Stage::Playing => self.pause(r, fg),
+            Face::Icon(_) if primary => self.play_pause(r, self.feedback.pause, fg)?,
             Face::Icon(_)
                 if liquid
                     && matches!(
                         n.action,
-                        Some(Action::Button(
-                            Button::Previous | Button::Next | Button::Play
-                        ))
+                        Some(Action::Button(Button::Previous | Button::Next))
                     )
                     && a.get(Key::Icons) != 1 =>
             {
-                self.skip(r, n.action == Some(Button::Previous.into()), !primary, fg)?
+                self.skip(r, n.action == Some(Button::Previous.into()), true, fg)?
             }
             Face::Icon(_) if liquid && n.action == Some(Button::Fullscreen.into()) => {
                 self.corners(r, u.fullscreen, fg)
