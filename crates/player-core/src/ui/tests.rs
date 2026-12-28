@@ -145,6 +145,40 @@ fn hiding_deactivates_glass_and_drag_keeps_controls() {
     assert!(!u.controls());
 }
 #[test]
+fn caption_tracks_native_state_and_resets_to_first_run_choices() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.title = "A very long filename with several dots.1080p.mkv".into();
+    for maximized in [false, true, false] {
+        u.maximized = maximized;
+        u.layout(626., 380.);
+        let node = u.frame.node(Action::Maximize).unwrap();
+        assert_eq!(node.label, if maximized { "Restore" } else { "Maximize" });
+        assert_eq!(
+            u.frame
+                .hit((626. - CAPTION_BUTTON * 1.5, CAPTION_HEIGHT / 2.)),
+            Some(Action::Maximize)
+        );
+        let bar = u
+            .frame
+            .panels
+            .iter()
+            .find(|p| p.kind == Kind::Title)
+            .unwrap();
+        assert!(
+            bar.nodes
+                .iter()
+                .any(|n| n.label.ends_with("1080p") && n.rect.w >= 350.)
+        );
+    }
+    for k in [Key::Layout, Key::Chrome, Key::Material] {
+        u.a.set(k, 0);
+        u.a.reset(k.page());
+        assert_eq!(u.a.get(k), Appearance::fresh().get(k));
+    }
+}
+
+#[test]
 fn ordering_and_reset() {
     let mut u = player();
     u.a.shift(Button::Play, -1);

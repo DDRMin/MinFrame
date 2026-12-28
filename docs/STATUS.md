@@ -1,5 +1,9 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-28
 
+## Caption and restore · 2026-12-28
+
+The custom title bar now uses a shared 30-unit height and 42-unit buttons. Playback keeps the centered filename without the extension, and the idle title retains the DDRMin credit. The maximize button uses native hit testing for Snap, client capture for cancellation and live window state for its Restore icon and accessible label. Restoring a settings category now applies the same choices as a fresh install for that category. The x64 build gate passed with 27 tests. Native message tests verified HTMAXBUTTON, release outside, maximize and return to the original client size at 175% Windows scaling, both idle and during playback. Manual Snap hover and mixed-monitor checks remain open.
+
 ## Wide controls · 2026-12-28
 
 Fresh installs and full reset now use Wide with Liquid Glass. Existing presets keep their indices. Ctrl+comma opens Appearance. Select Wide for the edge-to-edge timeline, centered skip controls and optional chapter heading. The earlier Liquid design remains under Floating. See [Appearance](APPEARANCE.md) and the [release capture](../benchmarks/ui/screenshots/wide.png).

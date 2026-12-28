@@ -10,6 +10,7 @@ const HIDE: usize = 12;
 const EXIT: usize = 13;
 const CLICK: usize = 14;
 const LEAVE: u32 = 0x2a3;
+const NC_LEAVE: u32 = 0x2a2;
 
 pub(super) enum Request {
     None,
@@ -130,6 +131,8 @@ impl Frontend {
         // SAFETY: synchronous DPI query on owned window.
         let dpi = unsafe { GetDpiForWindow(w.hwnd) };
         let u = &mut self.ui;
+        // SAFETY: read the live HWND so system commands, drag restore and Snap agree.
+        u.maximized = unsafe { IsZoomed(w.hwnd).as_bool() };
         u.policy.no_blur = self.failed || session.output != Output::Sdr || !u.playing();
         let (mut width, mut height, mut s) = viewport(size, dpi, &u.a, u.fullscreen);
         // Fit a desktop settings workspace without scaling text below a physical pixel per unit.
@@ -261,6 +264,32 @@ impl Frontend {
         t: &mut Transport,
     ) -> Result<Request> {
         let key = msg.wParam.0;
+        // Keep HTMAXBUTTON for Snap, but feed its presses through the same
+        // capture and release-inside checks as all other caption buttons.
+        let mut client = *msg;
+        if key == HTMAXBUTTON as usize
+            && self.ui.frame.node(Action::Maximize).is_some()
+            && matches!(
+                msg.message,
+                WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK | WM_NCLBUTTONUP
+            )
+        {
+            let mut xy = POINT {
+                x: msg.lParam.0 as i16 as i32,
+                y: (msg.lParam.0 >> 16) as i16 as i32,
+            };
+            // SAFETY: convert screen coordinates in a local POINT for the dispatch HWND.
+            unsafe {
+                windows::Win32::Graphics::Gdi::ScreenToClient(w.hwnd, &mut xy).ok()?;
+            }
+            client.message = if msg.message == WM_NCLBUTTONUP {
+                WM_LBUTTONUP
+            } else {
+                WM_LBUTTONDOWN
+            };
+            client.lParam = LPARAM((xy.x as u16 as isize) | ((xy.y as u16 as isize) << 16));
+        }
+        let msg = &client;
         let repeat = msg.lParam.0 & (1 << 30) != 0;
         let mut action = None;
         let mut anchor = None;
@@ -424,6 +453,25 @@ impl Frontend {
                     }
                 }
             }
+            WM_NCMOUSEMOVE
+                if key == HTMAXBUTTON as usize
+                    && u.frame.node(Action::Maximize).is_some()
+                    && u.hover != Some(Action::Maximize) =>
+            {
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE | TME_NONCLIENT,
+                    hwndTrack: w.hwnd,
+                    ..Default::default()
+                };
+                // SAFETY: Windows copies the leave request. Forward hover to keep native Snap handling.
+                unsafe {
+                    let _ = TrackMouseEvent(&mut track);
+                    DefWindowProcW(w.hwnd, msg.message, msg.wParam, msg.lParam);
+                }
+                u.hover = Some(Action::Maximize);
+            }
+            NC_LEAVE if u.hover == Some(Action::Maximize) => u.hover = None,
             LEAVE => {
                 u.pointer = (-1., -1.);
                 u.hover = None

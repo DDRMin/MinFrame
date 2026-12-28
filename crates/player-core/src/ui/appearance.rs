@@ -263,6 +263,12 @@ impl Appearance {
     }
     pub fn reset(&mut self, page: Page) {
         self.choices.retain(|k, _| k.page() != page);
+        self.choices.extend(
+            Self::fresh()
+                .choices
+                .into_iter()
+                .filter(|(k, _)| k.page() == page),
+        );
         if page == Page::Appearance {
             self.custom = Self::default().custom;
         }

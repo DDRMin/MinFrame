@@ -138,7 +138,7 @@ impl Ui {
         use Key::*;
         let a = &self.a;
         let top = if a.on(Chrome) && !self.fullscreen {
-            34.
+            CAPTION_HEIGHT
         } else {
             0.
         };

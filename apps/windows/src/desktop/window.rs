@@ -1,4 +1,5 @@
 use super::Result;
+use player_core::ui::{CAPTION_BUTTON, CAPTION_HEIGHT};
 use windows::{
     Win32::{
         Foundation::*,
@@ -303,12 +304,12 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 if (pt.y as f32) < 4. * s && !IsZoomed(h).as_bool() {
                     return LRESULT(HTTOP as isize);
                 }
-                if flags & 2 != 0 && (pt.y as f32) < 34. * s {
+                if flags & 2 != 0 && (pt.y as f32) < CAPTION_HEIGHT * s {
                     let right = (r.right - pt.x) as f32 / s;
-                    if right > 132. {
+                    if right > CAPTION_BUTTON * 3. {
                         return LRESULT(HTCAPTION as isize);
                     }
-                    if (44.0..88.).contains(&right) {
+                    if right > CAPTION_BUTTON && right <= CAPTION_BUTTON * 2. {
                         return LRESULT(HTMAXBUTTON as isize);
                     }
                 }

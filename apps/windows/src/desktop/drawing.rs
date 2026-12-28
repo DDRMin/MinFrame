@@ -201,15 +201,19 @@ impl Canvas<'_> {
             self.shape(
                 r,
                 0.,
-                if c.text == 0xffffff { 0x030609 } else { c.bg },
+                if c.bg == 0 || c.text != 0xffffff {
+                    c.bg
+                } else {
+                    0x090c10
+                },
                 1.,
                 0.,
             );
             self.shape(
-                Rect::new(r.x, r.y + r.h - 1., r.w, 1.),
+                Rect::new(r.x, r.y + r.h - 0.6, r.w, 0.6),
                 0.,
                 c.text,
-                0.16,
+                0.10,
                 0.,
             );
             return;
@@ -310,6 +314,37 @@ impl Canvas<'_> {
             }
             return Ok(());
         }
+        if kind == Kind::Title
+            && let Face::Icon(g) = n.face
+        {
+            let close = n.action == Some(Action::Close);
+            let emphasis = hot.max(down);
+            let tile = Rect::new(r.x + 2., r.y + 2., r.w - 4., r.h - 4.);
+            if emphasis > 0. {
+                self.shape(
+                    tile,
+                    5.,
+                    if close { 0xc42b1c } else { c.text },
+                    emphasis * if close { 0.96 } else { 0.11 } + down * 0.04,
+                    0.,
+                );
+            }
+            if focus {
+                self.shape(tile, 5., c.focus, 1., 1.4);
+            }
+            return self.text(
+                r,
+                &g.to_string(),
+                10.,
+                if close && emphasis > 0.5 {
+                    0xffffff
+                } else {
+                    c.text
+                },
+                true,
+                false,
+            );
+        }
         let wide = a.wide() && kind == Kind::Transport;
         let liquid = wide || a.liquid() && kind == Kind::Transport;
         let menu_button = liquid
@@ -380,13 +415,13 @@ impl Canvas<'_> {
             Face::Settings(_) => {}
             Face::CaptionLogo => {
                 self.shape(
-                    Rect::new(r.x + 3., r.y + 8., 18., 18.),
-                    9.,
+                    Rect::new(r.x + 2., r.y + (r.h - 16.) * 0.5, 16., 16.),
+                    8.,
                     c.accent,
                     1.,
-                    1.4,
+                    1.1,
                 );
-                self.text(r, "\u{e768}", 10., c.accent, true, true)?
+                self.text(r, "\u{e768}", 8.5, c.accent, true, true)?
             }
             Face::Speed => self.text(r, &n.label, 13., fg, true, true)?,
             Face::Divider => self.shape(r, 0., c.border, 0.29, 0.),

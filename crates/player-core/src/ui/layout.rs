@@ -1,6 +1,9 @@
 use super::*;
 
 pub const ROW: f32 = 34.;
+/// Shared by caption painting, hit testing and the Appearance workspace.
+pub const CAPTION_HEIGHT: f32 = 30.;
+pub const CAPTION_BUTTON: f32 = 42.;
 pub fn viewport(size: (u32, u32), dpi: u32, a: &Appearance, full: bool) -> (f32, f32, f32) {
     let scale =
         dpi.max(1) as f32 / 96. * a.number(if full { Key::FullScale } else { Key::Scale }) / 100.;
@@ -63,64 +66,52 @@ impl Ui {
             && (self.a.get(Key::Chrome) == 1
                 || self.a.get(Key::Chrome) == 2 && (!self.playing() || self.controls()))
         {
-            let mut bar = panel(
-                Kind::Title,
-                Rect::new(0., 0., w, 34.),
-                0.,
-                if self.policy.material(&self.a, false) == Material::Solid {
-                    Material::Solid
-                } else {
-                    Material::Translucent
-                },
+            let h = CAPTION_HEIGHT;
+            let mut bar = panel(Kind::Title, Rect::new(0., 0., w, h), 0., Material::Solid);
+            let inset = 3. * CAPTION_BUTTON + 10.;
+            bar.add(
+                Rect::new(10., 0., 20., h),
+                "MinFrame",
+                Face::CaptionLogo,
+                None,
             );
-            bar.material = Material::Solid;
-            if w >= 420. {
-                bar.add(
-                    Rect::new(18., 0., 24., 34.),
-                    "MinFrame",
-                    Face::CaptionLogo,
-                    None,
-                );
-                bar.text(Rect::new(49., 0., 72., 34.), "MinFrame", 13., false, true);
-                bar.text(
-                    Rect::new(122., 0., 80., 34.),
-                    "by DDRMin",
-                    11.,
-                    false,
-                    false,
-                );
-                if !dashboard && self.playing() && w > 465. {
-                    bar.text(
-                        Rect::new(206., 0., w - 412., 34.),
-                        &self.title,
-                        13.,
-                        true,
-                        false,
-                    );
-                }
-            } else {
-                bar.text(
-                    Rect::new(12., 0., w - 150., 34.),
-                    "MinFrame",
-                    13.,
-                    false,
-                    true,
-                )
+            if w >= 245. {
+                bar.text(Rect::new(36., 0., 76., h), "MinFrame", 12., false, true);
             }
-            for (i, (s, g, act)) in [
+            if !dashboard && self.playing() && w >= 2. * inset + 96. {
+                let title = std::path::Path::new(&self.title)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or(&self.title);
+                bar.text(
+                    Rect::new(inset, 0., w - 2. * inset, h),
+                    title,
+                    12.,
+                    true,
+                    false,
+                );
+            } else if !self.playing() && w >= 380. {
+                bar.text(Rect::new(105., 0., 90., h), "by DDRMin", 10.5, false, false);
+            }
+            let maximize = if self.maximized {
+                ("Restore", '\u{e923}', Action::Maximize)
+            } else {
+                ("Maximize", '\u{e922}', Action::Maximize)
+            };
+            for (i, (label, glyph, action)) in [
                 ("Close", '\u{e8bb}', Action::Close),
-                ("Maximize or restore", '\u{e922}', Action::Maximize),
+                maximize,
                 ("Minimize", '\u{e921}', Action::Minimize),
             ]
             .into_iter()
             .enumerate()
             {
                 bar.add(
-                    Rect::new(w - 44. * (i + 1) as f32, 0., 44., 34.),
-                    s,
-                    Face::Icon(g),
-                    Some(act),
-                )
+                    Rect::new(w - CAPTION_BUTTON * (i + 1) as f32, 0., CAPTION_BUTTON, h),
+                    label,
+                    Face::Icon(glyph),
+                    Some(action),
+                );
             }
             self.frame.panels.push(bar)
         }

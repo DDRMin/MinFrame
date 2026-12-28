@@ -40,6 +40,21 @@ impl Frontend {
         let old = u.a.clone();
         let mut request = Request::None;
         match action {
+            Action::Minimize | Action::Maximize => {
+                // SAFETY: synchronous show operation on the owning thread.
+                unsafe {
+                    let _ = ShowWindow(
+                        h,
+                        if action == Action::Minimize {
+                            SW_MINIMIZE
+                        } else if IsZoomed(h).as_bool() {
+                            SW_RESTORE
+                        } else {
+                            SW_MAXIMIZE
+                        },
+                    );
+                }
+            }
             Action::Choice(k) => u.a.step(k, step),
             Action::Reset(Some(page)) => u.a.reset(page),
             Action::Reset(None) => u.a = Appearance::fresh(),
@@ -184,21 +199,6 @@ impl Frontend {
                         u.top = !u.top
                     }
                     Action::Close => request = Request::Quit,
-                    Action::Minimize | Action::Maximize => {
-                        // SAFETY: synchronous show operation on the owning thread.
-                        unsafe {
-                            let _ = ShowWindow(
-                                h,
-                                if action == Action::Minimize {
-                                    SW_MINIMIZE
-                                } else if IsZoomed(h).as_bool() {
-                                    SW_RESTORE
-                                } else {
-                                    SW_MAXIMIZE
-                                },
-                            );
-                        }
-                    }
                     _ => (),
                 }
                 return Ok(request);

@@ -14,8 +14,35 @@ base=BENCH/f"ui-test-{os.getpid()}"
 capture_enabled=True
 prefs=base/"MinFrame"/"appearance.toml"
 
+ui.IsZoomed.argtypes=[w.HWND]
+ui.GetDpiForWindow.argtypes=[w.HWND]
+ui.SendMessageTimeoutW.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,c.POINTER(c.c_size_t)]
+
+def check_caption(hwnd,post):
+    """Exercise native non-client hit testing, capture cancellation and restore."""
+    def bounds():
+        r=w.RECT()
+        if not ui.GetClientRect(hwnd,c.byref(r)):raise c.WinError()
+        return r.right,r.bottom
+    original=bounds()
+    for cancel,expected in [(True,False),(False,True),(False,False)]:
+        scale=ui.GetDpiForWindow(hwnd)/96
+        x,y=bounds()[0]-round(63*scale),round(15*scale)
+        pt=w.POINT(x,y)
+        if not ui.ClientToScreen(hwnd,c.byref(pt)):raise c.WinError()
+        screen=((pt.y&65535)<<16)|(pt.x&65535)
+        hit=c.c_size_t()
+        if not ui.SendMessageTimeoutW(hwnd,0x84,0,screen,2,1500,c.byref(hit)):raise c.WinError()
+        assert hit.value==9,("Expected HTMAXBUTTON",hit.value)
+        post(0xa1,hit.value,screen)
+        time.sleep(.09)
+        post(0x202,0,(y<<16)|(x//2 if cancel else x))
+        time.sleep(.45)
+        assert bool(ui.IsZoomed(hwnd))==expected,("Unexpected zoom state",expected,bounds())
+    assert bounds()==original,(bounds(),original)
+
 @contextmanager
-def launch(name,case=None,choices=None):
+def launch(name,case=None,choices=None,*,caption=False):
     log=BENCH/("ui-"+name+".log")
     if choices is not None:
         prefs.write_text("version=1\n[choices]\n"+choices,encoding="utf8")
@@ -35,6 +62,9 @@ def launch(name,case=None,choices=None):
                 time.sleep(.36)
                 if capture_enabled:
                     capture(proc,tag)
+            if caption:
+                time.sleep(.25)
+                check_caption(hwnd,post)
             yield log,key,post,size,shot
             if proc.poll() is None:post(0x10)
             if proc.wait(timeout=10)!=0:raise RuntimeError(f"{name} failed")
@@ -49,6 +79,8 @@ def main():
         assert "invalid_preferences" in log.read_text(encoding="utf8")
         assert "theme=Dark" in log.read_text(encoding="utf8")
         assert "theme=987" in prefs.read_text(encoding="utf8")
+    with launch("caption",choices="chrome=1",caption=True) as (log,key,post,size,shot):
+        assert log.read_text(encoding="utf8").count("event=action id=Maximize")==2
     with launch("idle",choices="motion=3") as (log,key,post,size,shot):
         shot("idle")
         key(0x5d)
