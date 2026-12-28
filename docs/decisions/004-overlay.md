@@ -1,0 +1,5 @@
+# ADR 004 · Retained UI and regional SDR blur
+
+Keep ADRs 002–003. A local moving AVC test on the SDR desktop succeeded with DCompositionCreateDevice3, a second visual referencing the same DXGI content, a padded source clip, Gaussian effect parent and rounded outer clip. The old CreateDevice2 path returned E_NOINTERFACE for the effect experiment. The two captured frames show changing blurred lines inside the clip. Use this supported route with DirectWrite and premultiplied Direct2D UI surfaces above it. Release the effect subtree on hide. Reject blur on PQ until composition has been qualified.
+
+This avoids tracking video transforms in a gpu-next OUTPUT shader, shader file trust, mutating renderer options and altering video screenshots. No need to adopt an application-owned render loop, synchronize shared textures, or pay full-frame copy and HDR conversion costs. DWM work and independent flip eligibility must still be measured. A failed effect must degrade to tinted UI. See [research](../UI-RESEARCH.md).

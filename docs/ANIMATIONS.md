@@ -1,0 +1,7 @@
+# Motion and visibility
+
+Use elapsed seconds. DirectComposition evaluates a cubic ease-out opacity curve for the transport, popup, tip and custom title entrance. Default entrance is 185 ms or 85 ms for tips. Exit for controls, tips and menus uses 140 ms with one cleanup wake after the curve. No per-frame mpv command or video invalidation. Re-entry can restart a fade. Menu navigation replaces content and fades in the new page over 115 ms.
+
+Short hover, keyboard selection, press and slider handle transitions use the portable elapsed-time easing function and request an update only while unfinished. Windows message timer granularity can limit these local transitions below panel refresh. The app does not force a high-resolution timer. Speed is selectable from 50% to 200%. Reduced caps base duration at 85 ms. Off uses immediate state changes. OS restrictions take priority.
+
+Pointer travel below two logical units is ignored when the target is unchanged. Automatic mode holds controls for focus, menus, dragging, panel hover or configured pause. The delay is configurable. The visible time display uses a separate 5 Hz tick. Hidden playback has no progress or animation heartbeat after exit cleanup. F9 restores Auto. Cinema and Hidden suppress transport wakeups, with settings and contextual actions still accessible. Cinema also suppresses custom chrome outside menus. Native window chrome remains available.

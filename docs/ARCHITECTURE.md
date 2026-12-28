@@ -39,6 +39,12 @@ The Windows adapter queries monitor identity, DXGI output colour and DisplayConf
 
 Shutdown detaches and commits the visual tree, releases composition references, unregisters the wakeup, releases the retained chain, terminates the client, unloads its library, closes the file guard, destroys the HWND and uninitializes COM. The stable callback allocation outlives termination.
 
-## Planned layers
+## Native controls and instrumentation
 
-Keep UI visuals separate from video colour handling. Add Direct2D and DirectWrite only when controls need them. Power, latency and dropped-frame feedback may later inform opt-in profile adaptation. Future Linux investigation covers Wayland and X11, Vulkan or OpenGL, VA-API, PipeWire/PulseAudio/ALSA, MPRIS and native accessibility. Investigate HDR and embedding before selecting a renderer.
+The [display qualification](DISPLAY-QUALIFICATION.md) records the pinned PQ success guard and limitations of automatic display discovery. The app rechecks the monitor when activated or manually rebuilt. The video chain stays opaque and independently presented. Keep UI blending off its back buffers.
+
+The opt-in `--profile-memory` records process counters at desktop entry and ownership transitions. Combined with `--diagnostics` it also samples at 1 Hz. `--idle-test` holds the final engine for 5.5 s. Combining both test switches additionally keeps the HWND and apartment alive for 3 s after session destruction to observe cleanup. The blocking settle loop dispatches OS messages without calling the retired client. Ordinary EOF has no hold or profiling timer.
+
+[ADR 004](decisions/004-overlay.md) introduces the [native UI](UI-ARCHITECTURE.md). Safe logical layout, navigation and TOML preferences live in player-core. The Windows frontend translates input, owns shell services and exposes UI Automation. A lazy D3D11 device backs separate Direct2D/DirectWrite surfaces above the opaque root. Clipped additional references to the original chain supply [live SDR glass](GLASS-RENDERING.md). Release UI branches before retiring the composition target. The no-file window currently initializes a session too.
+
+Power, latency and dropped-frame feedback may later inform opt-in profile adaptation. Future Linux investigation covers Wayland and X11, Vulkan or OpenGL, VA-API, PipeWire/PulseAudio/ALSA, MPRIS and native accessibility. Investigate HDR and embedding before selecting a renderer.

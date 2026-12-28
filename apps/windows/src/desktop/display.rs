@@ -47,7 +47,11 @@ fn wide(s: &[u16]) -> &[u16] {
 struct PathInfo {
     hz: Option<f64>,
     advanced: Option<bool>,
-    white: Option<u32>,
+    white_level: Option<u32>,
+}
+fn white_nits(level: u32) -> u32 {
+    // DISPLAYCONFIG_SDR_WHITE_LEVEL uses a scale of 1000 for 80 cd/m².
+    ((u64::from(level) * 80 + 500) / 1000) as u32
 }
 fn path_info(name: &[u16]) -> Option<PathInfo> {
     // SAFETY: query active paths only. Counts come from Windows, both buffers
@@ -115,8 +119,8 @@ fn path_info(name: &[u16]) -> Option<PathInfo> {
                     .then_some(rate.Numerator as f64 / rate.Denominator as f64),
                 advanced: (DisplayConfigGetDeviceInfo(&mut color.header) == 0)
                     .then_some(color.Anonymous.value & 2 != 0),
-                white: (DisplayConfigGetDeviceInfo(&mut white.header) == 0)
-                    .then(|| (white.SDRWhiteLevel as f64 * 0.08).round() as u32),
+                white_level: (DisplayConfigGetDeviceInfo(&mut white.header) == 0)
+                    .then_some(white.SDRWhiteLevel),
             });
         }
         result
@@ -158,14 +162,11 @@ fn describe(monitor: HMONITOR) -> Result<Output> {
                 }
                 let info = path_info(&d.DeviceName).unwrap_or_default();
                 let pq = d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
-                let mode = select(
-                    pq && info.advanced != Some(false),
-                    d.MaxLuminance,
-                    info.white,
-                );
+                let white = info.white_level.map(white_nits);
+                let mode = select(pq && info.advanced != Some(false), d.MaxLuminance, white);
                 let area = d.DesktopCoordinates;
                 eprintln!(
-                    "event=display pixels={}x{} hz={:?} advanced={:?} desktop_pq={} dxgi_space={} bpc={} max_nits={} min_nits={} white_nits={:?} target={mode:?}",
+                    "event=display pixels={}x{} hz={:?} advanced={:?} desktop_pq={} dxgi_space={} bpc={} max_nits={} min_nits={} white_nits={white:?} white_level={:?} target={mode:?}",
                     area.right - area.left,
                     area.bottom - area.top,
                     info.hz,
@@ -175,7 +176,7 @@ fn describe(monitor: HMONITOR) -> Result<Output> {
                     d.BitsPerColor,
                     d.MaxLuminance,
                     d.MinLuminance,
-                    info.white
+                    info.white_level
                 );
                 return Ok(mode);
             }
@@ -186,6 +187,20 @@ fn describe(monitor: HMONITOR) -> Result<Output> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scale_and_filter_windows_white() {
+        assert_eq!(white_nits(1000), 80);
+        assert_eq!(white_nits(2538), 203);
+        for invalid in [0, u32::MAX] {
+            assert_eq!(
+                select(true, 600., Some(white_nits(invalid))),
+                Output::Pq {
+                    peak: 600,
+                    white: None
+                }
+            );
+        }
+    }
     #[test]
     fn desktop_pq_and_valid_peak_required() {
         assert_eq!(select(false, 600., Some(80)), Output::Sdr);

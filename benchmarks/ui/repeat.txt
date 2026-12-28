@@ -1,0 +1,8 @@
+event=restart elapsed_ms=895 open_ms=658 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10802
+event=restart elapsed_ms=1059 open_ms=371 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10962
+event=restart elapsed_ms=669 open_ms=395 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.083)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10566
+event=restart elapsed_ms=484 open_ms=271 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(239) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10423

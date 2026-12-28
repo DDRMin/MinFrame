@@ -1,0 +1,4 @@
+case,n,restart_ms,drops,cpu_ms_per_s,idle_mib,settled_mib,menu_commit_us,cpu_pct,working_mib,private_mib,codec,render,copy,gpu_dedicated_mib,gpu_shared_mib,handles
+preui,12,648.5,0,48.94,147.16,99.67,,0.3058,169.5458,203.7125,7.133,2.3791,0.0,97.3516,70.5,1448.5833
+wide-solid,13,612,0,74.07,123.63,61.41,,0.4752,143.26,234.5977,7.3714,2.9372,0.0,107.5889,74.137,2293.6923
+wide-liquid,13,730.5,0,70.39,122.08,59.51,,0.4336,141.8362,232.1031,7.4687,3.088,0.0,106.4507,73.9062,2283.5385

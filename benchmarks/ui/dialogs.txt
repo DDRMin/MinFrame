@@ -1,0 +1,26 @@
+event=action id=Open
+event=restart elapsed_ms=1350 open_ms=564 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=action id=Button(Play)
+event=action id=Menu(More)
+event=action id=Menu(Audio)
+event=action id=Item(1)
+event=action id=Menu(More)
+event=action id=Menu(Subtitles)
+event=action id=Item(0)
+event=restart elapsed_ms=1671 open_ms=885 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(1.126)
+event=action id=Menu(More)
+event=action id=Screenshot(false)
+event=action id=Menu(More)
+event=action id=Screenshot(true)
+event=action id=Menu(More)
+event=action id=Stop
+event=action id=Menu(More)
+event=action id=Menu(Settings)
+event=action id=Menu(Category(Presets))
+event=action id=Save
+event=action id=Menu(Preset(0))
+event=action id=Rename(0)
+event=action id=Export
+event=action id=Import
+event=action id=Menu(Preset(0))
+event=action id=Load(0)

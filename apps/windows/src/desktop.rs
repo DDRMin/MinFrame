@@ -1,7 +1,17 @@
-//! One UI-thread dispatcher. No borrowed Rust state crosses the window procedure.
+//! UI-thread dispatcher. Window callbacks only see scalar flags and the UIA snapshot.
+mod access;
 mod display;
+mod drawing;
+mod frontend;
+mod glass;
+mod memory;
+mod overlay;
+mod shell;
 mod window;
+use frontend::{Frontend, Request};
+use memory::Profiler;
 use mpv_backend::{Output, Player};
+use player_core::ui::Stage;
 use player_core::{Command, Event, Media, Playback, Settings, State};
 use std::time::Instant;
 use window::{Composition, DISPLAY, FINISH, RESIZE, SAMPLE, WAKE, Window};
@@ -17,6 +27,7 @@ pub(super) struct Options {
     pub smoke: bool,
     pub diagnostics: bool,
     pub idle: bool,
+    pub memory: bool,
     pub recover: bool,
 }
 
@@ -28,9 +39,15 @@ struct Session {
     output: Output,
 }
 impl Session {
-    fn create(window: &Window, settings: &Settings, output: Output) -> Result<Self> {
+    fn create(
+        window: &Window,
+        settings: &Settings,
+        output: Output,
+        profile: &Profiler,
+    ) -> Result<Self> {
         let size = window.size()?;
         let player = Player::new(settings, output, size, notify, window.hwnd.0 as usize)?;
+        profile.record("engine");
         let view = Composition::attach(window, player.swap_chain()?)?;
         view.inspect(output)?;
         Ok(Self {
@@ -39,11 +56,16 @@ impl Session {
             output,
         })
     }
-    fn new(window: &Window, settings: &Settings, output: Output) -> Result<Self> {
-        match Self::create(window, settings, output) {
+    fn new(
+        window: &Window,
+        settings: &Settings,
+        output: Output,
+        profile: &Profiler,
+    ) -> Result<Self> {
+        match Self::create(window, settings, output, profile) {
             Err(error) if output != Output::Sdr => {
                 eprintln!("event=hdr_unavailable error={error:?} fallback=sdr");
-                Self::create(window, settings, Output::Sdr)
+                Self::create(window, settings, Output::Sdr, profile)
             }
             r => r,
         }
@@ -66,13 +88,23 @@ struct Transport {
 
 pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -> Result<()> {
     let start = Instant::now();
+    let profile = Profiler(options.memory.then_some(start));
+    profile.record("entry");
     display::verify_native()?;
-    let window = Window::new()?;
+    let window = Window::new(
+        !options.diagnostics
+            && !options.smoke
+            && !options.idle
+            && !options.recover
+            && !options.memory,
+    )?;
     let mut monitor = display::monitor(window.hwnd);
     let mut output = display::query(monitor);
-    let mut session = Session::new(&window, &settings, output)?;
+    profile.record("window");
+    let mut session = Session::new(&window, &settings, output, &profile)?;
     let mut size = window.size()?;
     window.show();
+    profile.record("attached");
     if options.diagnostics {
         session.player.capabilities();
         window.timer(SAMPLE, 1000)?;
@@ -90,14 +122,37 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
         volume: 100,
         ..Default::default()
     };
-    let mut files = files.iter().peekable();
-    while let Some(media) = files.next() {
+    let mut interactive = files.is_empty();
+    let mut front = Frontend::new(&settings, &files, options.diagnostics);
+    let mut files = files;
+    let mut index = 0;
+    let mut active = !files.is_empty();
+    let mut failure = None;
+    'playlist: loop {
         let opened = Instant::now();
-        transport.state = State::Loading;
+        transport.state = if active { State::Loading } else { State::Ended };
         transport.seek_confirmed = false;
         transport.reset = false;
         let mut initial = session.view.presents().ok();
-        session.player.open(media)?;
+        if active {
+            front.start(index, &window)?;
+            session.player.open(&files[index])?;
+        } else {
+            front.ui.dismiss();
+            front.ui.focus = None;
+            front.ui.stage = if let Some(error) = failure.take() {
+                front.ui.error = error;
+                Stage::Error
+            } else if files.is_empty() {
+                Stage::Idle
+            } else {
+                Stage::Ended
+            };
+        }
+        front.paint(&window, &session)?;
+        if options.diagnostics {
+            front.report()
+        }
         let mut waiting = false;
         loop {
             let mut msg = MSG::default();
@@ -123,9 +178,107 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 }
                 continue;
             }
+            let mut dirty = false;
+            let sent = Instant::now();
+            let request = if waiting {
+                Request::Pass
+            } else {
+                match front.input(&msg, &window, player, &mut transport) {
+                    Ok(req) => req,
+                    Err(e) => {
+                        eprintln!("event=control_error error={e:?}");
+                        shell::alert(window.hwnd, &e.to_string());
+                        notify(window.hwnd.0 as usize);
+                        Request::None
+                    }
+                }
+            };
+            match request {
+                Request::Quit => return Ok(()),
+                Request::Open(_) | Request::Select(_) | Request::Stop => {
+                    interactive = true;
+                    if active {
+                        // Manual replacement cancels the old client, including a slow open.
+                        // It cannot deliver an old END_FILE into the new queue.
+                        front.reset_view();
+                        drop(session);
+                        session = Session::new(&window, &settings, output, &profile)?;
+                    }
+                    match request {
+                        Request::Open(next) => {
+                            files = next;
+                            index = 0;
+                            active = true
+                        }
+                        Request::Select(i) => {
+                            index = i;
+                            active = i < files.len()
+                        }
+                        _ => {
+                            files.clear();
+                            index = 0;
+                            active = false
+                        }
+                    }
+                    front.playlist(&files);
+                    transport.restore = None;
+                    session.player.send(Command::Pause(false))?;
+                    session.player.send(Command::Speed(transport.speed))?;
+                    session.player.send(Command::Volume(transport.volume))?;
+                    session.player.mute(front.ui.muted)?;
+                    continue 'playlist;
+                }
+                Request::Toggle => {
+                    window.toggle(&mut fullscreen)?;
+                    front.ui.fullscreen = fullscreen.is_some();
+                    front.paint(&window, &session)?;
+                    continue;
+                }
+                Request::None => {
+                    front.paint(&window, &session)?;
+                    if options.diagnostics
+                        && matches!(msg.message, WM_KEYDOWN | WM_RBUTTONUP | WM_LBUTTONUP)
+                    {
+                        eprintln!(
+                            "event=ui_commit message={} latency_us={}",
+                            msg.message,
+                            sent.elapsed().as_micros()
+                        );
+                        front.report()
+                    }
+                    continue;
+                }
+                Request::Pass => (),
+            }
             match msg.message {
                 WAKE => {
-                    while let Some(event) = player.next_event()? {
+                    loop {
+                        let event = match player.next_event() {
+                            Ok(Some(event)) => event,
+                            Ok(None) => break,
+                            Err(e)
+                                if interactive
+                                    || (!options.diagnostics
+                                        && !options.smoke
+                                        && !options.recover
+                                        && !options.idle) =>
+                            {
+                                eprintln!("event=media_error error={e:?}");
+                                failure = Some(if e.contains("end-file") {
+                                    "Unsupported or damaged media. Retry or open another file."
+                                        .to_owned()
+                                } else {
+                                    e
+                                });
+                                active = false;
+                                front.reset_view();
+                                drop(session);
+                                session = Session::new(&window, &settings, output, &profile)?;
+                                continue 'playlist;
+                            }
+                            Err(e) => return Err(e.into()),
+                        };
+                        dirty = true;
                         transport.state.update(&event);
                         if matches!(event, Event::Restart | Event::VideoChanged)
                             && player
@@ -137,6 +290,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                         }
                         match event {
                             Event::Restart => {
+                                profile.record("restart");
                                 let elapsed = start.elapsed().as_millis();
                                 eprintln!(
                                     "event=restart elapsed_ms={elapsed} open_ms={} hwdec={:?} ao={:?} position={:?}",
@@ -187,6 +341,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                             }
                             Event::VideoChanged => {}
                             Event::End => {
+                                profile.record("eof");
                                 let count = initial
                                     .zip(session.view.presents().ok())
                                     .map(|(a, b)| b.wrapping_sub(a));
@@ -205,7 +360,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                                         "incomplete playback or incorrect composition size".into(),
                                     );
                                 }
-                                if options.idle && files.peek().is_none() {
+                                if options.idle && index + 1 == files.len() {
                                     waiting = true;
                                     window.timer(FINISH, 5500)?;
                                 }
@@ -218,11 +373,30 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                             }
                         }
                     }
-                    if !waiting && transport.state == State::Ended {
-                        break;
+                    if active && !waiting && transport.state == State::Ended {
+                        if index + 1 < files.len() {
+                            index += 1;
+                            continue 'playlist;
+                        }
+                        if interactive {
+                            active = false;
+                            continue 'playlist;
+                        }
+                        break 'playlist;
+                    }
+                    if waiting {
+                        // Preserve the Phase 3 measurement hold. No interactive replay screen
+                        // or fresh UI device allocation after EOF for this test-only path.
+                        front.ui.stage = Stage::Loading;
+                        front.ui.dismiss();
+                        front.suppress(&window);
+                    }
+                    if dirty && !waiting {
+                        front.sync(&transport, player);
                     }
                 }
                 RESIZE => {
+                    dirty = true;
                     let new = window.size()?;
                     if new.0 != 0 && new.1 != 0 && new != size {
                         if let Err(error) = player.resize(new) {
@@ -234,6 +408,11 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     rebuild |= session.check().is_err();
                 }
                 DISPLAY => {
+                    if msg.wParam.0 != 0 {
+                        front.ui.policy =
+                            shell::preferences(front.ui.policy.battery, front.ui.policy.no_blur);
+                        dirty = true
+                    }
                     let current = display::monitor(window.hwnd);
                     if current != monitor || msg.wParam.0 != 0 {
                         monitor = current;
@@ -245,8 +424,12 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                         }
                     }
                 }
-                WM_TIMER if msg.wParam.0 == FINISH && waiting => return Ok(()),
+                WM_TIMER if msg.wParam.0 == FINISH && waiting => {
+                    profile.record("idle");
+                    break 'playlist;
+                }
                 WM_TIMER if msg.wParam.0 == SAMPLE && options.diagnostics => {
+                    profile.record(if waiting { "retained" } else { "sample" });
                     if !waiting {
                         player.sample();
                         eprintln!(
@@ -258,6 +441,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     }
                 }
                 WM_KEYDOWN if !waiting => {
+                    dirty = true;
                     let repeat = msg.lParam.0 & (1 << 30) != 0;
                     match msg.wParam.0 {
                         0x1b if fullscreen.is_none() => return Ok(()),
@@ -268,6 +452,8 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                             session.view.inspect(session.output)?;
                         }
                         0x52 if !repeat => {
+                            monitor = display::monitor(window.hwnd);
+                            output = display::query(monitor);
                             transport.reset = false;
                             rebuild = true;
                         }
@@ -298,7 +484,22 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     }
                 }
             }
-            if rebuild && !waiting {
+            if dirty && !rebuild {
+                if msg.message == WM_KEYDOWN {
+                    front.sync(&transport, &session.player);
+                    front.ui.fullscreen = fullscreen.is_some()
+                }
+                front.paint(&window, &session)?;
+                if options.diagnostics && msg.message == WAKE && !waiting {
+                    front.report()
+                }
+            }
+            if rebuild && !active {
+                front.reset_view();
+                drop(session);
+                session = Session::new(&window, &settings, output, &profile)?;
+                front.paint(&window, &session)?;
+            } else if rebuild && !waiting {
                 if transport.reset {
                     return Err("presentation failed again after session recovery".into());
                 }
@@ -309,15 +510,26 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 ));
                 transport.state = State::Loading;
                 eprintln!("event=rebuild output={output:?}");
+                front.reset_view();
                 drop(session);
-                session = Session::new(&window, &settings, output)?;
+                session = Session::new(&window, &settings, output, &profile)?;
                 initial = session.view.presents().ok();
                 session.player.send(Command::Pause(true))?;
                 session.player.send(Command::Speed(transport.speed))?;
                 session.player.send(Command::Volume(transport.volume))?;
-                session.player.open(media)?;
+                session.player.mute(front.ui.muted)?;
+                session.player.open(&files[index])?;
+                front.paint(&window, &session)?;
             }
         }
+    }
+    drop(front);
+    drop(session.view);
+    profile.record("detached");
+    drop(session.player);
+    profile.record("destroyed");
+    if options.memory && options.idle {
+        memory::settle(&window, &profile)?;
     }
     Ok(())
 }

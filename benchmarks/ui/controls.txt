@@ -1,0 +1,10 @@
+event=seek_restart latency_us=52854 confirmed=true
+event=eof presents=Some(179) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3607
+event=seek_restart latency_us=51897 confirmed=true
+event=eof presents=Some(181) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3629
+event=seek_restart latency_us=50579 confirmed=true
+event=eof presents=Some(179) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3602
+event=restored seconds=0.033 paused=false
+event=seek_restart latency_us=81287 confirmed=true
+event=eof presents=Some(178) surface=(876, 496) drops=Some(0) decoder_drops=Some(0) elapsed_ms=3980
+event=restored seconds=5.088 paused=true

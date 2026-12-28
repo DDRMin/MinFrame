@@ -28,3 +28,15 @@ mod config;
 mod playback;
 pub use config::*;
 pub use playback::*;
+pub mod ui;
+
+/// Display facts, populated once on a new media restart.
+#[derive(Default, Clone, Debug)]
+pub struct VideoInfo {
+    pub width: u32,
+    pub height: u32,
+    pub transfer: String,
+    pub codec: String,
+    pub depth: Option<u8>,
+    pub fps: Option<f64>,
+}

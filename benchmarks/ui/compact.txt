@@ -1,0 +1,4 @@
+event=ui stage=Playing requested=Translucent effective=Some(Translucent) menu=None layout=Compact theme=Light visible=true scale=1.75 motion_ms=185 focus=None volume=100 muted=false
+event=restart elapsed_ms=477 open_ms=272 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.067)
+event=ui stage=Playing requested=Translucent effective=Some(Translucent) menu=None layout=Compact theme=Light visible=true scale=1.75 motion_ms=185 focus=None volume=100 muted=false
+level="warn" module="cplayer" message="Audio device underrun detected.\n"

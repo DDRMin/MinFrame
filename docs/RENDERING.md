@@ -1,5 +1,9 @@
 # Rendering and validation
 
+[Overlay composition](UI-ARCHITECTURE.md) and [regional blur](GLASS-RENDERING.md) extend the retained tree. Keep the mpv root opaque, with the same source transforms and target checks. PQ sessions disable live filtering. Frame export through mpv omits the UI. Treat SDR captures as interaction evidence only.
+
+See [Phase 3 display qualification](DISPLAY-QUALIFICATION.md) for the pinned helper investigation, PQ initialization guard, actual Windows white-level check, OLED charts and comparison procedure. The [timing investigation](PHASE3.md#presentation-timing) separates mpv counters from ETW display events.
+
 ## What runs
 
 Windows 11 native AMD64 → libmpv client API 2.7 → FFmpeg → D3D11VA for supported streams → gpu-next with libplacebo → DXGI flip-model composition chain → DirectComposition visual on the MinFrame HWND → desktop compositor. Audio is WASAPI. The renderer and decoder run inside the application.

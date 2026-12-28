@@ -1,0 +1,354 @@
+use super::*;
+
+fn player() -> Ui {
+    let mut u = Ui::new(Appearance::default(), Policy::default());
+    u.stage = Stage::Playing;
+    u.details.duration = 180.;
+    u
+}
+#[test]
+fn versioning_and_presets() {
+    let mut a = Appearance::decode("version=0\nbuttons=['play','volume']").unwrap();
+    assert_eq!(a.version, 1);
+    assert_eq!(a.buttons.len(), Button::ALL.len());
+    a.toggle(Button::Previous);
+    a.step(Key::Theme, -1);
+    assert_eq!(a.get(Key::Theme), 3);
+    assert_eq!(Appearance::decode(&a.encode().unwrap()).unwrap(), a);
+    for bad in [
+        "",
+        "not toml",
+        "version=2",
+        "custom=16777216",
+        "buttons=['play','play']",
+        "script='run'",
+        "[choices]\nscale=48",
+        "[choices]\nmaterial=-1",
+    ] {
+        assert!(Appearance::decode(bad).is_err(), "{bad}");
+    }
+}
+#[test]
+fn material_and_motion_precedence() {
+    let mut u = player();
+    u.a.set(Key::Material, 1);
+    u.a.set(Key::Menu, 1);
+    assert_eq!(u.policy.material(&u.a, true), Material::Frosted);
+    assert_eq!(u.policy.material(&u.a, false), Material::Liquid);
+    u.policy.battery = true;
+    assert_eq!(u.policy.material(&u.a, false), Material::Translucent);
+    assert!(u.policy.duration(&u.a, 200) < 100);
+    u.policy.reduce = true;
+    assert_eq!(u.policy.material(&u.a, false), Material::Solid);
+    u.policy = Policy {
+        no_blur: true,
+        ..Default::default()
+    };
+    assert_eq!(u.policy.material(&u.a, false), Material::Translucent);
+    u.a.set(Key::Motion, 3);
+    assert_eq!(u.policy.duration(&u.a, 200), 0);
+    assert_eq!(u.a.get(Key::Material), 1);
+}
+#[test]
+fn theme_tokens() {
+    let mut u = player();
+    u.a.set(Key::Theme, 2);
+    assert_eq!(Palette::new(&u.a, u.policy).bg, 0);
+    u.a.set(Key::Theme, 3);
+    u.a.set(Key::Accent, 1);
+    u.policy.light = true;
+    u.policy.accent = Some(0x4422aa);
+    let light = Palette::new(&u.a, u.policy);
+    assert_eq!(light.accent, 0x4422aa);
+    u.policy.light = false;
+    assert_ne!(light.bg, Palette::new(&u.a, u.policy).bg);
+}
+#[test]
+fn responsive_transport_no_overlap() {
+    let mut u = player();
+    for dpi in [96, 120, 144, 168, 192] {
+        for width in [300, 475, 800, 1096, 1280, 2560] {
+            for layout in 0..Key::Layout.items().len() {
+                for sz in 0..5 {
+                    u.a.set(Key::Layout, layout);
+                    u.a.set(Key::Size, sz);
+                    let (w, h, _) = viewport((width, 540), dpi, &u.a, false);
+                    u.layout(w, h);
+                    let nodes: Vec<_> = u.frame.focusables().collect();
+                    assert!(u.frame.node(Button::Play.into()).is_some());
+                    assert!(u.frame.node(Button::More.into()).is_some());
+                    for (i, n) in nodes.iter().enumerate() {
+                        let r = n.rect;
+                        assert!(
+                            r.x >= 0.
+                                && r.y >= 0.
+                                && r.x + r.w <= w + 0.01
+                                && r.y + r.h <= h + 0.01
+                        );
+                        assert_eq!(u.frame.hit((r.x + r.w / 2., r.y + r.h / 2.)), n.action);
+                        for other in &nodes[..i] {
+                            let q = other.rect;
+                            assert!(
+                                r.x + r.w <= q.x + 0.01
+                                    || q.x + q.w <= r.x + 0.01
+                                    || r.y + r.h <= q.y + 0.01
+                                    || q.y + q.h <= r.y + 0.01,
+                                "{r:?} {q:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    u.layout(f32::NAN, 90.);
+    assert!(u.frame.panels.is_empty());
+}
+#[test]
+fn popup_edges_keyboard_and_dismissal() {
+    let mut u = player();
+    u.layout(380., 212.);
+    u.focus = Some(Button::More.into());
+    u.open(Menu::Settings, Rect::new(379., 211., 12., 12.), true);
+    u.layout(380., 212.);
+    let popup = u.frame.panels.last().unwrap().bounds;
+    assert!(popup.x + popup.w <= 380. && popup.y + popup.h <= 212.);
+    assert!(u.pinned());
+    u.navigate(false);
+    assert_eq!(
+        u.focus,
+        Some(Action::Menu(Menu::Category(Page::Appearance)))
+    );
+    u.scroll(1000);
+    u.layout(380., 212.);
+    assert!(u.frame.node(Action::Reset(None)).is_some());
+    u.dismiss();
+    assert_eq!(u.focus, Some(Button::More.into()));
+}
+#[test]
+fn hiding_deactivates_glass_and_drag_keeps_controls() {
+    let mut u = player();
+    u.layout(1024., 512.);
+    assert_eq!(u.frame.panels[0].material, Material::Frosted);
+    u.visible = false;
+    u.pressed = Some(Action::Seek);
+    u.layout(1024., 512.);
+    assert!(u.controls());
+    u.pressed = None;
+    u.layout(1024., 512.);
+    assert!(u.frame.panels.is_empty());
+    u.stage = Stage::Paused;
+    u.layout(1024., 512.);
+    assert!(u.controls());
+    u.a.set(Key::Visibility, 3);
+    u.layout(1024., 512.);
+    assert!(!u.controls());
+}
+#[test]
+fn ordering_and_reset() {
+    let mut u = player();
+    u.a.shift(Button::Play, -1);
+    u.a.toggle(Button::Next);
+    u.layout(1200., 640.);
+    assert!(u.frame.node(Button::Next.into()).is_none());
+    assert!(
+        u.frame.node(Button::Play.into()).unwrap().rect.x
+            < u.frame.node(Button::Back.into()).unwrap().rect.x
+    );
+    u.a.reset(Page::Buttons);
+    assert_eq!(u.a.buttons, Button::ALL);
+    assert!(u.a.hidden.is_empty());
+}
+#[test]
+fn preview_is_not_confirmed_time() {
+    let mut u = player();
+    u.preview = Some(0.5);
+    u.details.position = 2.;
+    u.layout(900., 540.);
+    assert_eq!(u.details.position, 2.);
+    assert!(matches!(
+        u.frame.node(Action::Seek).unwrap().face,
+        Face::Slider(0.5, _, _)
+    ));
+    assert_eq!(time(3605., 0), "1:00:05")
+}
+
+#[test]
+fn elapsed_motion_and_immediate_completion() {
+    assert_eq!(ease(0., 0), 1.);
+    assert_eq!(ease(0., 100), 0.);
+    assert_eq!(ease(50., 100), 0.875);
+    assert_eq!(ease(201., 100), 1.);
+}
+
+#[test]
+fn high_contrast_overrides_custom_progress_and_accent() {
+    let mut u = player();
+    u.a.set(Key::Progress, 1);
+    u.a.set(Key::Accent, 2);
+    u.policy.contrast = true;
+    u.policy.system_colors = Some([0x110022, 0xeeeeee, 0x00ff00, 0]);
+    let c = Palette::new(&u.a, u.policy);
+    assert_eq!(
+        (c.bg, c.text, c.accent, c.ink),
+        (0x110022, 0xeeeeee, 0x00ff00, 0)
+    );
+    assert_eq!(c.seek, c.text);
+    assert_eq!(c.volume, c.text);
+    assert_eq!(u.policy.material(&u.a, true), Material::Solid);
+    assert_eq!(u.policy.duration(&u.a, 185), 0);
+}
+
+#[test]
+fn wide_metadata_chapters_and_transport() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    assert!(u.a.wide());
+    assert!(!Appearance::decode("version=1").unwrap().wide());
+    u.title = "A.long.video.file.name.with.many.details.10bit.mkv".into();
+    u.details.video.width = 1920;
+    u.details.video.height = 960;
+    u.details.video.codec = "hevc".into();
+    u.details.video.depth = Some(10);
+    u.details.video.fps = Some(23.976);
+    u.details.chapters = vec![
+        (0., "Start".into()),
+        (30., "Golden Hour".into()),
+        (90., "Dusk".into()),
+    ];
+    u.details.position = 45.;
+    u.layout(1920., 720.);
+    let p = u
+        .frame
+        .panels
+        .iter()
+        .find(|p| p.kind == Kind::Transport)
+        .unwrap();
+    assert_eq!(p.bounds, Rect::new(20., 586., 1880., 116.));
+    for label in [
+        "Golden Hour",
+        "960p",
+        "HEVC  ·  10-bit  ·  23.976 FPS",
+        "Seek back 10 seconds",
+    ] {
+        assert!(p.nodes.iter().any(|n| n.label == label), "{label}");
+    }
+    let play = u.frame.node(Button::Play.into()).unwrap().rect;
+    assert_eq!(play.x + play.w / 2., 960.);
+    for b in [
+        Button::Subtitles,
+        Button::Audio,
+        Button::Playlist,
+        Button::More,
+        Button::Fullscreen,
+    ] {
+        assert!(u.frame.node(b.into()).unwrap().rect.x > play.x);
+    }
+    u.preview = Some(0.5);
+    u.a.set(Key::Seek, 4);
+    u.a.set(Key::Width, 3);
+    u.a.toggle(Button::Audio);
+    u.layout(1920., 720.);
+    let p = u
+        .frame
+        .panels
+        .iter()
+        .find(|p| p.kind == Kind::Transport)
+        .unwrap();
+    assert_eq!(p.bounds.w, 780.);
+    assert!(
+        p.nodes
+            .iter()
+            .any(|n| matches!(n.face, Face::Chapter) && n.label == "Dusk")
+    );
+    assert!(u.frame.node(Button::Audio.into()).is_none());
+    assert_eq!(
+        u.frame.node(Button::Forward.into()).unwrap().label,
+        "Seek forward 30 seconds"
+    );
+}
+
+#[test]
+fn liquid_fit_and_picker_alignment() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.a.set(Key::Layout, 0);
+    u.title = "An example file.mkv".into();
+    for width in [264., 480., 546., 600., 626., 780., 912., 1100., 1680.] {
+        for size in 0..5 {
+            for gap in 0..5 {
+                u.a.set(Key::Size, size);
+                u.a.set(Key::Gap, gap);
+                u.layout(width, 395.);
+                let nodes: Vec<_> = u.frame.focusables().collect();
+                for (i, n) in nodes.iter().enumerate() {
+                    let r = n.rect;
+                    assert_eq!(u.frame.hit((r.x + r.w / 2., r.y + r.h / 2.)), n.action);
+                    for peer in &nodes[..i] {
+                        let q = peer.rect;
+                        assert!(
+                            r.x + r.w <= q.x + 0.01
+                                || q.x + q.w <= r.x + 0.01
+                                || r.y + r.h <= q.y + 0.01
+                                || q.y + q.h <= r.y + 0.01,
+                            "{width} {size} {gap} {n:?} {peer:?}"
+                        )
+                    }
+                }
+            }
+        }
+    }
+    u.a = Appearance::fresh();
+    u.a.set(Key::Layout, 0);
+    u.layout(1672., 464.);
+    let audio = u.frame.node(Button::Audio.into()).unwrap().rect;
+    let bar = u
+        .frame
+        .panels
+        .iter()
+        .find(|p| p.kind == Kind::Transport)
+        .unwrap()
+        .bounds;
+    assert_eq!(u.frame.node(Button::Play.into()).unwrap().rect.w, 54.);
+    u.details.audio = vec![(1, "English".into(), true); 4];
+    u.open(Menu::Audio, Rect::default(), false);
+    u.layout(1672., 464.);
+    let pop = u.frame.panels.last().unwrap().bounds;
+    assert!(pop.x < audio.x && pop.x + pop.w > audio.x && pop.y + pop.h < bar.y);
+}
+
+#[test]
+fn desktop_appearance_hits_and_slider_round_trips() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.open(Menu::Category(Page::Appearance), Rect::default(), true);
+    for (w, h) in [(1060., 458.), (1672., 464.), (1230., 810.)] {
+        u.layout(w, h);
+        assert!(u.dashboard());
+        for n in u.frame.focusables() {
+            let r = n.rect;
+            assert!(r.x >= 0. && r.y >= 0. && r.x + r.w <= w + 0.01 && r.y + r.h <= h + 0.01);
+            assert_eq!(u.frame.hit((r.x + r.w / 2., r.y + r.h / 2.)), n.action);
+        }
+    }
+    for k in [
+        Key::Opacity,
+        Key::Sigma,
+        Key::Radius,
+        Key::Timeout,
+        Key::Pace,
+    ] {
+        let mut previous = 0.;
+        for i in 0..=100 {
+            u.a.adjust(k, i as f32 / 100.);
+            let value = u.a.number(k);
+            assert!(value >= previous);
+            previous = value;
+            u.a.adjust(k, u.a.level(k));
+            assert_eq!(u.a.number(k), value);
+        }
+    }
+    u.layout(490., 290.);
+    assert!(!u.dashboard());
+    assert!(u.frame.node(Action::Choice(Key::Theme)).is_some());
+}

@@ -20,7 +20,11 @@ MinFrame by DDRMin is a standalone native media player for Windows 11. The execu
 - Prefer blocked event waits, bounded queues, coalesced changes, lazy work and reusable resources. No permanent polling, busy waiting, redundant threads, full video redraw for controls or routine GPU readback. Allow GPU copies for correctness. Avoid forced zero-copy. Measure before optimizing.
 - Preserve bit depth, range, blacks, colour conversion, grain, detail, pacing and sync in every profile. No default sharpening, saturation, brightness or interpolation tricks. Validate HDR10, HLG, tone mapping, SDR and HDR on/off on real displays before claims. Dolby Vision metadata processing does not establish certification.
 - Balanced is default. Performance spends spare GPU budget on quality. Battery Saver reduces scaling and optional effects, blur, motion, thumbnails and background work without downres or reduced precision. No adaptive switching without evidence.
-- Build the video path first. Future UI is OLED black, borderless, keyboard accessible and DPI aware, with restrained animated floating controls, auto-hide, reduced motion and inexpensive local glass. Avoid full-screen blur and redraws when static.
+- Build the video path first. Support OLED black, borderless viewing, keyboard access, DPI scaling, restrained floating controls, auto-hide, reduced motion and inexpensive local glass. Avoid full-screen blur and redraws when static.
+
+## Native UI continuity
+
+Read [ADR 004](docs/decisions/004-overlay.md) and [UI architecture](docs/UI-ARCHITECTURE.md) before changing composition or input. Preserve fixed keyboard recovery, bounded inert appearance presets, independent video-only screenshots and a real motion-off path. Profile hidden, opaque and glass states separately. Keep desktop tests isolated from user settings and preserve the Phase 3 reference data.
 
 ## Verification and continuity
 

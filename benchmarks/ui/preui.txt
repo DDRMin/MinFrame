@@ -1,0 +1,8 @@
+event=restart elapsed_ms=617 open_ms=228 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10561
+event=memory stage=idle ms=16063 ws=154587136 private_ws=110325760 private_bytes=190455808 commit=190455808 shared_commit=178110464 handles=1300
+event=memory stage=settled ms=19094 ws=104484864 private_ws=66269184 private_bytes=138952704 commit=138952704 shared_commit=6115328 handles=379
+event=restart elapsed_ms=680 open_ms=298 hwdec=Some("d3d11va") ao=Some("wasapi") position=Some(0.042)
+event=eof presents=Some(240) surface=(1096, 616) drops=Some(0) decoder_drops=Some(0) elapsed_ms=10620
+event=memory stage=idle ms=16115 ws=154021888 private_ws=107675648 private_bytes=191651840 commit=191651840 shared_commit=178110464 handles=1322
+event=memory stage=settled ms=19141 ws=104538112 private_ws=64212992 private_bytes=142192640 commit=142192640 shared_commit=6115328 handles=403

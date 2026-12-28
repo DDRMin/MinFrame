@@ -1,6 +1,14 @@
 # Dependencies and release gate
 
+## Native interface
+
+The Windows package now depends directly on the locked windows-core and windows-numerics packages for COM implementations and transforms. windows-rs features cover Direct2D, DirectWrite, DirectComposition, DWM, Windows.UI.ViewManagement, UI Automation and shell dialogs. The shared model enables TOML serialization. No change to the playback engine, native redistribution set or ISA baseline. [System font and icon inventory](ASSETS.md).
+
 ## Development pin
+
+The upstream `git-release` package identifies a development snapshot from job `52123054167`, built from commit `5338090dfa2481ae6097ec998b514516c5bd3f7c`. The `-dev-g5338090df` suffix identifies the Git checkout, not a published stable 0.42.0 binary. Keep this exact reviewed build until a replacement passes the composition lifetime, output signalling, decoder and timing tests. The loader checks major API 2 and minor at least 7 as well as exact file identity. The validated runtime returned 2.7.
+
+After staging, `python scripts/verify-engine.py` checks the offline ZIP before reading entries, compares archive, extracted SDK and staged DLL against the pins, and rechecks the release DLL as AMD64 PE32+. Optional `--archive` and `--sdk` accept trusted local paths. The Phase 3 check passed. The packaged build-details.md SHA-256 is `ccaa0b9421d40848f27f3086812070273c20f50bf8ff0db1379e486eb5b43435`. It lists GCC 16.2, Meson 1.12.1, Rust 1.100.1 and container `ghcr.io/ffmpeg-builds/ffmpeg-builds/win64-lgpl@sha256:5f6bea9ff6e81afcdda22c6d82f546d3a1aeec22260ed0794b01e2dc6c7e6716`. These identify the build environment. Full compiler flags, a reproducible rebuild and a complete linked-license inventory remain unverified. No dependency upgrade or upstream patch was made.
 
 The installed x64 package matched the SHA-256 in [mpv-player release metadata](https://github.com/mpv-player/mpv/releases/tag/git-release) on 2026-12-27. The [exact ZIP](https://github.com/mpv-player/mpv/releases/download/git-release/libmpv-v0.42.0-dev-g5338090df-52123054167-x86_64-w64-mingw32-lgpl.zip) is a rolling development artifact and may expire. Never silently substitute a newer build.
 

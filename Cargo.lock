@@ -91,6 +91,8 @@ dependencies = [
  "mpv-backend",
  "player-core",
  "windows",
+ "windows-core",
+ "windows-numerics",
 ]
 
 [[package]]

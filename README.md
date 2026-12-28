@@ -4,7 +4,7 @@
 
 Native Windows 11 x64 media player by DDRMin · 0.1.0-dev
 
-This technical prototype plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback. There is no external player process or installer.
+This development build plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback. There is no external player process or installer.
 
 ## Run from this workspace
 
@@ -14,12 +14,20 @@ Use PowerShell from the project root with stable Rust MSVC x64, MSVC Build Tools
 .\scripts\environment.ps1
 .\scripts\build.ps1
 .\scripts\stage.ps1
-.\target\x86_64-pc-windows-msvc\release\minframe.exe --profile balanced .\target\audit\video.mp4
+.\target\x86_64-pc-windows-msvc\release\minframe.exe
 ```
 
-Pass one or more quoted local file paths. Balanced is the default. Choose `performance` or `battery-saver` for other profiles. Space toggles pause, Left/Right seek five seconds, Up/Down change volume, F or F11 toggles fullscreen, Esc leaves fullscreen or exits. Use [ and ] to change speed and Backspace to reset to 1×. R rebuilds the presentation session. The last EOF ends playback.
+Choose Open file, open a folder, drop local media onto the window or pass quoted local paths at launch. Use **Ctrl+O** to replace the playlist. **Ctrl+,** opens Appearance. Fresh installs use Liquid Glass, Wide controls and the custom title bar. With an existing profile, select **Liquid Glass** and **Wide** for the chapter timeline and centered skip controls. **Floating** keeps the earlier ring around Play. Right-click or press the Menu key for tracks, chapters, output selection, frame export and more. **F9** recovers hidden controls. Changes to [appearance](docs/APPEARANCE.md) persist separately from playback profiles.
+
+![Liquid player running a generated test pattern](benchmarks/ui/screenshots/liquid-revision.png)
+
+[More screenshots](benchmarks/ui/screenshots/) · [Native UI](docs/PHASE4.md) · [Live glass and measurements](docs/PHASE5.md)
+
+Balanced is the default. Choose `performance` or `battery-saver` for other profiles. Space toggles pause, Left/Right seek five seconds, Up/Down change volume, F or F11 toggles fullscreen, Esc leaves fullscreen or exits. Use [ and ] to change speed and Backspace to reset to 1×. R rebuilds the presentation session. Interactive sessions offer Replay after the last file. A command-line playlist exits at the end unless replaced interactively. Esc first dismisses a menu or clears focus.
 
 Press I for a snapshot or launch with `--diagnostics` for one-second samples on stderr. See [rendering and manual tests](docs/RENDERING.md) and [measured results](docs/BENCHMARKING.md). HDR-on output is experimental and unverified.
+
+[Phase 3](docs/PHASE3.md) includes the 4K60 soak, PresentMon timings, opt-in resource profiling and [OLED test charts](docs/DISPLAY-QUALIFICATION.md). No change to Windows HDR settings is required for SDR tests.
 
 The existing `target/audit` inputs are local and ignored. **Avoid cargo clean in this checkout** until these inputs are backed up. For a fresh checkout see [dependency setup](docs/DEPENDENCIES.md). Run `scripts/smoke.ps1` on a desktop with FFmpeg for a short interactive display test.
 

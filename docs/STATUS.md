@@ -1,4 +1,43 @@
-# MinFrame 0.1.0-dev · Phase 2 · 2026-12-27
+# MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-28
+
+## Wide controls · 2026-12-28
+
+Fresh installs and full reset now use Wide with Liquid Glass. Existing presets keep their indices. Ctrl+comma opens Appearance. Select Wide for the edge-to-edge timeline, centered skip controls and optional chapter heading. The earlier Liquid design remains under Floating. See [Appearance](APPEARANCE.md) and the [release capture](../benchmarks/ui/screenshots/wide.png).
+
+The locked MSVC x64 gate passed with 26 tests, formatting, Clippy, debug and release builds, PE and library checks. The engine audit, all 12 desktop scenarios, UI Automation transport test, dialog and preset tests, and 720p smoke passed. The [ten-file playback matrix](../benchmarks/ui/wide-matrix.csv) reached EOF for every file with zero reported decoder and renderer drops. Hardware probing failed for the two 960×720 range charts, which played in software along with FFV1. The known swap-chain output query warning remains. The desktop used SDR with HDR off. Local test captures verified an active chapter and matching timeline breaks at 45 seconds, the audio menu, and a truncated title with a 960p HEVC 10-bit 23.976 FPS stream. The local test clips are excluded from the project.
+
+See [Wide measurements](PHASE5.md#wide-controls) and [remaining qualification](PHASE4.md#manual-qualification-still-required). The wider layout uses the existing local blur path. Physical HDR and OLED, screen reader behavior, mixed monitors and sustained performance remain open.
+
+## Liquid design revision · 2026-12-28
+
+The preceding build used the Liquid material, sky accent, Floating layout and a custom title bar. Existing serialized choices are retained. Use Ctrl+comma or right-click and choose Appearance. See [settings](APPEARANCE.md), [player](../benchmarks/ui/screenshots/liquid-revision.png) and [workspace](../benchmarks/ui/screenshots/appearance-revision.png). The new layout reads file and track metadata, adapts to narrow windows, and shows a clipped video preview with local filtering on SDR. The preview is illustrative. Other settings categories retain the compact menus.
+
+The locked x64 build gate passed with 25 tests, both builds, Clippy and PE verification. Eleven desktop UI launches passed including interactive changes to transparency, opacity and layout. Verified UI Automation, native dialogs and presets, audio picker mouse invocation, 720p smoke, paused recovery and the [Liquid playback matrix](../benchmarks/ui/liquid-matrix.csv). All ten sources reached EOF with zero reported renderer and decoder drops on the SDR desktop. The known mpv output-query warning persists. Separate visual comparisons used a temporary test clip from the supplied reference image. The player does not bundle this media. Earlier resource numbers below predate this revision. Repeat performance and physical-display qualification after the visual changes.
+
+## Initial Phase 4 and 5 build
+
+**The native UI and live SDR glass are implemented. Final acceptance remains open.** Run `target\x86_64-pc-windows-msvc\release\minframe.exe` with the staged, verified library beside it. Open a file with Ctrl+O, choose settings with Ctrl+comma, right-click for actions and use F9 to recover controls. [Release UI screenshots](../benchmarks/ui/screenshots/) · [Phase 4 tests and file map](PHASE4.md) · [Phase 5 measurements and gaps](PHASE5.md).
+
+- [ADR 004](decisions/004-overlay.md) adds retained Direct2D/DirectWrite surfaces and clipped DirectComposition filtering of the same live video chain. The opaque root and Phase 3 display safeguards remain. PQ output disables blur. The upstream output-query warning remains on SDR.
+- [Appearance](APPEARANCE.md), [motion](ANIMATIONS.md) and [accessibility](ACCESSIBILITY.md) cover four themes, four layouts, four materials, configurable actions and presets, [verified video and subtitle frame export](../benchmarks/ui/dialogs.txt), keyboard focus and UI Automation. The Liquid lens approximates edge magnification. Separate filled glyphs, arbitrary key mapping, thumbnails, SMTC and in-app combined screenshots remain open.
+- The locked x64 build gate passed with 23 Rust tests, Clippy, debug/release and PE checks. The separate UI Automation, ten UI launches with and without capture, dialog/preset checks, media verification, SDK digest check, three Python tests, ten-file playback matrix, four transport checks, paused recovery and smoke passed. All twelve earlier mixed stress plays reached EOF. See the reports for test sequence and limitations. After two blocked capture attempts, the final release produced 14 unobscured client screenshots. The Compact portrait test logged an audio underrun.
+- Rapid launch median 439 ms, p95 541 ms. A separate timed-out startup attempt, intermittent audio underruns and four drops in an earlier auto-hide interaction log need follow-up. No reported drops in the final matrix, four isolated AVC repeats or four 4K60 menu trials. Initial counter trials showed higher working set and private memory with visible controls. Private commit after teardown and some display-interval tails remain concerns.
+
+## Recommended next milestone
+
+Qualify recovery, input and presentation under sustained playback before adding adaptive profiles. Reproduce intermittent audio/startup stalls and capture allocation and DWM evidence under controlled power. Test 120 Hz animation, HDR-on luminance, calibrated OLED, mixed monitors, Intel hardware, custom Snap behavior, physical loss, real audio and assistive technology. Follow the [manual checklist](PHASE4.md#manual-qualification-still-required). No packaging or distribution pending license and platform review.
+
+## Archived Phase 3 · 2026-12-27
+
+### Phase 3 local qualification
+
+Phase 2 source and reports reached main at `2210680`. The older GitHub Actions workflow remains local because the GitHub credential lacks workflow scope. Phase 3 uses that codebase with no dependency changes. The supplied Phase 3 text ends during the section 10 frame-rate list. Coverage includes 23.976, 24, 25, 30, 50 and 60 fps.
+
+- [Display qualification](DISPLAY-QUALIFICATION.md) covers the upstream error, successful SDR setup, PQ startup confirmation, activation and manual refresh, and seven lossless OLED patterns. All seven played on an SDR desktop. HDR-on, physical calibration, MPC-HC visual comparison, multi-monitor, actual device loss and Intel testing are pending.
+- [Measurements and commands](PHASE3.md) include the retained versus destroyed session, an uninterrupted 96 s 4K60 HEVC trial, twelve mixed playback cycles and nine PresentMon traces. All stress inputs used D3D11VA. PresentMon counted six early dropped presents per launch, zero in the defined middle windows. Keep testing startup, cadence tails and retained private commit. No claim of leak freedom or power efficiency. No UI change.
+- The build gate passed including 13 Rust tests, Clippy with warnings denied, both MSVC x64 builds and PE checks. Three offline Python tests and the SDK digest audit passed. The [ten-file matrix](../benchmarks/phase3/matrix.csv), four transport trials, paused keyboard seek and recreation, WM_CLOSE and the 720p smoke completed. The chart run exposed missing diagnostic depth for yuv444p10. Expanded recognition and verified a separate 10-bit playback after rebuilding. [Selected events](../benchmarks/phase3/regression.txt).
+
+## Archived Phase 2 report
 
 Working Windows 11 x64 technical player. Read [rendering](RENDERING.md), [measurements](BENCHMARKING.md), [reproduction steps](DEVELOPMENT.md) and [open work](ROADMAP.md). Native binaries and generated fixtures stay outside Git.
 

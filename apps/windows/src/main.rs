@@ -37,6 +37,8 @@ fn run() -> Result<(), String> {
             options.diagnostics = true;
         } else if arg == "--idle-test" {
             options.idle = true;
+        } else if arg == "--profile-memory" {
+            options.memory = true;
         } else if arg == "--recover-test" {
             options.recover = true;
         } else if arg.to_string_lossy().starts_with("--") {
@@ -45,7 +47,7 @@ fn run() -> Result<(), String> {
             files.push(player_core::Media::open(arg)?);
         }
     }
-    if files.is_empty() {
+    if files.is_empty() && (options.smoke || options.recover || options.idle) {
         return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
     }
     desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())

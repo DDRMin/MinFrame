@@ -111,6 +111,14 @@ pub enum Output {
     Pq { peak: u32, white: Option<u32> },
 }
 
+// The pinned helper ignores configure_created_swapchain's return value.
+// Only its success diagnostic follows a successful SetColorSpace1 call.
+fn pq_confirmation(module: &CStr, message: &CStr) -> bool {
+    module == c"vo/gpu-next/d3d11"
+        && message.to_bytes().trim_ascii()
+            == b"Swapchain successfully configured to color space RGB_FULL_G2084_NONE_P2020 (12)!"
+}
+
 /// Single-threaded libmpv session. Only the notification runs on foreign threads.
 pub struct Player {
     api: Api,
@@ -119,6 +127,8 @@ pub struct Player {
     chain: Option<IUnknown>,
     drops: [Option<i64>; 2],
     seek_pending: bool,
+    final_seek: Option<f64>,
+    pq_confirmed: bool,
 }
 impl Drop for Player {
     fn drop(&mut self) {
@@ -158,6 +168,8 @@ impl Player {
             chain: None,
             drops: [None; 2],
             seek_pending: false,
+            final_seek: None,
+            pq_confirmed: false,
         };
         let hdr = matches!(output, Output::Pq { .. });
         let (peak, white) = match output {
@@ -194,6 +206,7 @@ impl Player {
             (c"d3d11-output-format", c"rgb10_a2"),
             (c"d3d11-output-csp", if hdr { c"pq" } else { c"srgb" }),
             (c"target-colorspace-hint", if hdr { c"yes" } else { c"no" }),
+            (c"target-colorspace-hint-mode", c"target"),
             (c"target-prim", if hdr { c"bt.2020" } else { c"bt.709" }),
             (c"target-trc", if hdr { c"pq" } else { c"auto" }),
             (c"target-peak", &peak),
@@ -237,6 +250,9 @@ impl Player {
             if event == Event::Shutdown {
                 return Err("mpv stopped during startup".into());
             }
+        }
+        if hdr && !p.pq_confirmed {
+            return Err("no confirmation of PQ swap-chain configuration".into());
         }
         // SAFETY: live initialized handle and static level string.
         let log_status = unsafe { (p.api.request_log_messages)(handle, c"warn".as_ptr()) };
@@ -307,6 +323,178 @@ impl Player {
         self.drops
     }
 
+    /// Metadata for the current video. Read only on media changes.
+    pub fn video_info(&self) -> player_core::VideoInfo {
+        let format = self
+            .property(c"video-params/hw-pixelformat")
+            .or_else(|| self.property(c"video-params/pixelformat"));
+        player_core::VideoInfo {
+            width: self
+                .property(c"video-params/w")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
+            height: self
+                .property(c"video-params/h")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0),
+            transfer: self.property(c"video-params/gamma").unwrap_or_default(),
+            codec: self
+                .property(c"current-tracks/video/codec")
+                .unwrap_or_default()
+                .chars()
+                .take(18)
+                .collect(),
+            depth: surface_depth(format.as_deref()),
+            fps: self
+                .property(c"container-fps")
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|v| v.is_finite() && *v > 0.),
+        }
+    }
+    /// Media duration in seconds, when known.
+    pub fn duration(&self) -> Option<f64> {
+        self.property(c"duration")?
+            .parse::<f64>()
+            .ok()
+            .filter(|t| t.is_finite() && *t > 0.)
+    }
+    /// Contiguous demuxer cache end. Unavailable for many local files.
+    pub fn cache_end(&self) -> Option<f64> {
+        self.property(c"demuxer-cache-state/cache-end")?
+            .parse::<f64>()
+            .ok()
+            .filter(|t| t.is_finite())
+    }
+    fn field(&self, name: String) -> Option<String> {
+        self.property(&CString::new(name).ok()?)
+    }
+    /// Snapshot bounded, literal track labels. IDs are the only selection inputs.
+    pub fn tracks(&self, sub: bool) -> Vec<(i64, String, bool)> {
+        let count = self
+            .property(c"track-list/count")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        (0..count.min(128))
+            .filter_map(|i| {
+                let field = |name: &str| self.field(format!("track-list/{i}/{name}"));
+                if field("type")? != if sub { "sub" } else { "audio" } {
+                    return None;
+                }
+                let id = field("id")?.parse::<i64>().ok()?;
+                let mut parts = Vec::new();
+                if let Some(title) = field("title").or_else(|| field("lang")) {
+                    parts.push(title);
+                }
+                if let Some(codec) = field("codec") {
+                    parts.push(codec.to_ascii_uppercase())
+                }
+                if !sub && let Some(layout) = field("demux-channels") {
+                    match layout.as_str() {
+                        "unknown2" => parts.push("Stereo".into()),
+                        "unknown1" => parts.push("Mono".into()),
+                        _ if layout.starts_with("unknown") => {}
+                        _ => parts.push(layout),
+                    }
+                }
+                let label = if parts.is_empty() {
+                    format!("Track {id}")
+                } else {
+                    parts.join(" · ")
+                };
+                Some((
+                    id,
+                    label.chars().take(120).collect(),
+                    field("selected").as_deref() == Some("yes"),
+                ))
+            })
+            .collect()
+    }
+    /// Chapters are bounded to limit metadata work on pathological files.
+    pub fn chapters(&self) -> Vec<(f64, String)> {
+        let count = self
+            .property(c"chapter-list/count")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        (0..count.min(256))
+            .filter_map(|i| {
+                let t = self
+                    .field(format!("chapter-list/{i}/time"))?
+                    .parse::<f64>()
+                    .ok()?;
+                let label = self
+                    .field(format!("chapter-list/{i}/title"))
+                    .unwrap_or_else(|| format!("Chapter {}", i + 1));
+                (t >= 0. && t.is_finite()).then(|| (t, label.chars().take(120).collect()))
+            })
+            .collect()
+    }
+    /// Select a numbered track, or disable subtitles.
+    pub fn track(&mut self, sub: bool, id: Option<i64>) -> Result<(), String> {
+        if id.is_some_and(|v| v <= 0) || (!sub && id.is_none()) {
+            return Err("Invalid track".into());
+        }
+        self.command(&[
+            "set",
+            if sub { "sid" } else { "aid" },
+            &id.map_or_else(|| "no".into(), |v| v.to_string()),
+        ])
+    }
+    /// UI receives only names and indices from the current WASAPI enumeration.
+    pub fn outputs(&self) -> Vec<(String, bool)> {
+        let active = self
+            .property(c"audio-device")
+            .unwrap_or_else(|| "auto".into());
+        let count = self
+            .property(c"audio-device-list/count")
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        (0..count.min(64))
+            .map_while(|i| {
+                let id = self.field(format!("audio-device-list/{i}/name"))?;
+                let label = self
+                    .field(format!("audio-device-list/{i}/description"))
+                    .unwrap_or_else(|| id.clone());
+                Some((label, active == id))
+            })
+            .collect()
+    }
+    /// Refuse stale choices if devices changed while the popup was open.
+    pub fn select_output(&mut self, index: usize, label: &str) -> Result<(), String> {
+        if index >= 64 || self.outputs().get(index).is_none_or(|v| v.0 != label) {
+            return Err("Audio outputs changed. Reopen the menu".into());
+        }
+        let id = self
+            .field(format!("audio-device-list/{index}/name"))
+            .ok_or("Audio output unavailable")?;
+        if id != "auto" && !id.starts_with("wasapi/") {
+            return Err("Only WASAPI outputs are supported".into());
+        }
+        self.command(&["set", "audio-device", &id])
+    }
+    /// User-initiated PNG capture, upstream of the desktop visual tree.
+    /// Only accept a local drive destination from the native Save dialog.
+    pub fn screenshot(&mut self, path: &std::path::Path, subtitles: bool) -> Result<(), String> {
+        let name = path.to_str().ok_or("Expected a Unicode filename")?;
+        if !path.is_absolute()
+            || name.as_bytes().get(1..3) != Some(b":\\")
+            || name[3..].contains([':', '$'])
+            || path
+                .extension()
+                .is_none_or(|ext| !ext.eq_ignore_ascii_case("png"))
+            || path.is_symlink()
+        {
+            return Err("Choose a local PNG path without a dollar sign".into());
+        }
+        self.command(&[
+            "screenshot-to-file",
+            name,
+            if subtitles { "subtitles" } else { "video" },
+        ])
+    }
+    /// Set the engine mute switch without changing volume.
+    pub fn mute(&mut self, on: bool) -> Result<(), String> {
+        self.command(&["set", "mute", if on { "yes" } else { "no" }])
+    }
     /// Return playback speed as a multiplier when readable.
     pub fn speed(&self) -> Option<f64> {
         self.property(c"speed")?.parse().ok()
@@ -318,11 +506,25 @@ impl Player {
         if self.seek_pending {
             return Ok(());
         }
+        self.submit_seek(seconds as f64, c"relative+exact")
+    }
+    /// Absolute seek. Retain only the latest target while an earlier request completes.
+    pub fn seek_to(&mut self, seconds: f64) -> Result<(), String> {
+        if !seconds.is_finite() || seconds < 0. {
+            return Err("invalid seek".into());
+        }
+        if self.seek_pending {
+            self.final_seek = Some(seconds);
+            return Ok(());
+        }
+        self.submit_seek(seconds, c"absolute+exact")
+    }
+    fn submit_seek(&mut self, seconds: f64, mode: &CStr) -> Result<(), String> {
         let offset = CString::new(seconds.to_string()).map_err(|e| e.to_string())?;
         let args = [
             c"seek".as_ptr(),
             offset.as_ptr(),
-            c"relative+exact".as_ptr(),
+            mode.as_ptr(),
             std::ptr::null(),
         ];
         // SAFETY: mpv parses the null-terminated argv before returning. The
@@ -396,6 +598,16 @@ impl Player {
             c"video-target-params/primaries",
             c"video-target-params/gamma",
             c"video-target-params/max-luma",
+            c"video-target-params/min-luma",
+            c"video-target-params/colorlevels",
+            c"video-params/min-luma",
+            c"target-peak",
+            c"hdr-reference-white",
+            c"target-colorspace-hint-mode",
+            c"target-colorspace-hint",
+            c"tone-mapping",
+            c"dither-depth",
+            c"video-sync",
             c"current-ao",
             c"current-tracks/audio/codec",
             c"audio-out-params/samplerate",
@@ -487,12 +699,13 @@ fn decode_path(method: Option<&str>) -> &'static str {
 fn surface_depth(pixel: Option<&str>) -> Option<u8> {
     match pixel? {
         "nv12" | "yuv420p" | "yuvj420p" | "yuv444p" => Some(8),
-        "p010" | "p010le" | "yuv420p10" | "yuv420p10le" => Some(10),
+        "p010" | "p010le" | "yuv420p10" | "yuv420p10le" | "yuv444p10" | "yuv444p10le" => Some(10),
         _ => None,
     }
 }
 impl Playback for Player {
     fn open(&mut self, media: &Media) -> Result<(), String> {
+        self.final_seek = None;
         self.drops = [None; 2];
         self.command(&["loadfile", media.path(), "replace"])
     }
@@ -522,6 +735,8 @@ impl Playback for Player {
                         let log = &*e.data.cast::<LogPrefix>();
                         let level = CStr::from_ptr(log.level);
                         let text = CStr::from_ptr(log.text);
+                        let module = CStr::from_ptr(log.module);
+                        self.pq_confirmed |= pq_confirmation(module, text);
                         if matches!(level.to_bytes(), b"v" | b"info" | b"status")
                             && !text
                                 .to_bytes()
@@ -529,16 +744,14 @@ impl Playback for Player {
                         {
                             continue;
                         }
-                        eprintln!(
-                            "level={:?} module={:?} message={:?}",
-                            level,
-                            CStr::from_ptr(log.module),
-                            text
-                        );
+                        eprintln!("level={:?} module={:?} message={:?}", level, module, text);
                     }
                 }
                 5 if e.userdata == 3 => {
                     self.seek_pending = false;
+                    if let Some(target) = self.final_seek.take() {
+                        self.seek_to(target)?;
+                    }
                     if let Err(error) = self.check(e.error, c"seek") {
                         eprintln!("level=warn event=seek_failed error={error:?}");
                     }
@@ -576,12 +789,30 @@ impl Playback for Player {
 mod tests {
     use super::*;
     #[test]
+    fn pq_requires_pinned_backend_success() {
+        let module = c"vo/gpu-next/d3d11";
+        let message =
+            c"Swapchain successfully configured to color space RGB_FULL_G2084_NONE_P2020 (12)!\n";
+        assert!(pq_confirmation(module, message));
+        assert!(!pq_confirmation(c"other", message));
+        assert!(!pq_confirmation(
+            module,
+            c"Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!"
+        ));
+        assert!(!pq_confirmation(
+            module,
+            c"Failed to set color space RGB_FULL_G2084_NONE_P2020 (12)"
+        ));
+    }
+    #[test]
     fn path_and_depth_are_conservative() {
         assert_eq!(decode_path(Some("d3d11va-copy")), "copy-back");
         assert_eq!(decode_path(Some("d3d11va")), "native");
         assert_eq!(decode_path(Some("no")), "software");
         assert_eq!(decode_path(None), "unknown");
         assert_eq!(surface_depth(Some("p010")), Some(10));
+        assert_eq!(surface_depth(Some("yuv444p10")), Some(10));
+        assert_eq!(surface_depth(Some("yuv444p12")), None);
         assert_eq!(surface_depth(Some("d3d11")), None);
     }
     #[test]

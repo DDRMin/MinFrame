@@ -1,5 +1,13 @@
 # Local audit · 2026-12-27
 
+## UI qualification · 2026-12-28
+
+Same x64 toolchain and installed engine. The active Windows 11 desktop reported 2880×1800 at 120 Hz, 10 bpc, Advanced Color off. A 1096×616 client resolved to scale 1.75. DirectComposition device 3 accepted the Gaussian effect. See [glass proof](GLASS-RENDERING.md) and [measurements](PHASE5.md). Desktop checks use the existing Python, FFmpeg, FFprobe, PresentMon and Windows accessibility interfaces. No installation or display setting changes.
+
+## Phase 3 additions
+
+The AMD CNext PresentMon-x64.exe reported revision `769c9cb842054ce20eed8d4200569f54c292f4b8`. Authenticode reported a valid Advanced Micro Devices signature and check-x64.ps1 confirmed PE32+ AMD64. The CLI worked without elevation using per-child PID targeting and isolated ETW session names. WPR status was idle. No driver, HDR, privilege or system tool installation changes. Power and thermal conditions were uncontrolled. Process memory EX2, GPU Process Memory and GPU Engine counters were available. See [qualification](PHASE3.md).
+
 ## Phase 2 additions
 
 Launch checks confirmed a native AMD64 process with no WOW64 translation. During the final paired trials 81–84 loaded images per MinFrame snapshot and 92 per mpv snapshot checked as AMD64 PE32+ from module files. These are point-in-time inventories. The only staged third-party library remains the pinned libmpv. A fresh DXGI/DisplayConfig query confirmed 2880×1800 at 120 Hz, 10 bpc and Advanced Color disabled. The active GPU counters expose 3D, copy and Video Codec Engine. Administrator elevation, drivers and display settings were not needed.

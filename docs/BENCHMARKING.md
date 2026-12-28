@@ -1,5 +1,21 @@
 # Playback measurements
 
+## Wide controls
+
+Run `scripts/ui_bench.ps1 -Wide -Runs 2` and `python scripts/ui_summary.py --wide` after generating the AVC fixture. The comparison uses two visible runs per material in reverse order on the second pass. Both use Wide, the custom title bar, 100% UI scale and isolated settings. The report includes the saved preui1 and preui2 reference trials from Phase 3. Those trials used an earlier build, a shorter client area and native chrome. Only the two Wide rows share the same geometry. Process counters exclude the compositor. See [the results](PHASE5.md#wide-controls) and [the matrix](../benchmarks/ui/wide-matrix.csv).
+
+## Liquid visual revision
+
+The following measurements predate the revised Liquid control layout, tint, blur radius and settings preview. Repeat the comparisons before drawing new performance conclusions. For a matched baseline pass explicit settings for material, title mode, timeout and visibility.
+
+## Phases 4 and 5 · 2026-12-28
+
+See [playback and UI regression commands](PHASE4.md), [counter methodology and interpretation](PHASE5.md) and [recorded samples](../benchmarks/ui/). Separate startup, transition and steady playback measurements. Use isolated preferences for reproducible UI runs. Report compositor cost and power separately when instrumented.
+
+## Phase 3 · 2026-12-27
+
+[Reproduction, memory, 4K60 stress and PresentMon](PHASE3.md) and [display matrix and OLED checks](DISPLAY-QUALIFICATION.md). The older figures below are retained as a reference.
+
 ## Phase 2 · 2026-12-27
 
 Tested the native Windows x64 release on the [Radeon 860M system](ENVIRONMENT.md), 2880×1800 at 120 Hz, HDR disabled. [Startup and playback events](../benchmarks/2026-12-27/events.txt) include the upstream output-query error and subsequent successful SDR colour configuration. See [rendering](RENDERING.md) for interpretation.

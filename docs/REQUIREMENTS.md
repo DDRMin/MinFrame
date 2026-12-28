@@ -8,14 +8,14 @@ Keep hardware decoded surfaces GPU-resident where supported and gracefully allow
 
 ## Profiles
 
-| Selection | Active luma / chroma settings | Future UI budget |
+| Selection | Active luma / chroma settings | UI budget |
 | --- | --- | --- |
 | performance | ewa_lanczos / spline36 | full motion, local glass, optional shaders and debanding if headroom permits |
 | balanced (default) | spline36 / bicubic | optimized glass, visible animation and on-demand previews |
 | battery-saver | bilinear / bilinear | minimal motion, blur, thumbnails and background work |
 
-The cheaper filters can soften scaled detail. No profile deliberately reduces source resolution, bit depth or colour correctness. All allow hardware decoding, disable debanding by default and prioritize stable presentation. UI budgets are typed metadata until the overlay exists. Do not implement automatic tuning until power state, GPU headroom, latency and drops can be measured.
+The cheaper filters can soften scaled detail. No profile deliberately reduces source resolution, bit depth or colour correctness. All allow hardware decoding, disable debanding by default and prioritize stable presentation. Battery Saver disables live blur and caps motion in the UI. Performance and Balanced honor the requested materials. Thumbnails remain deferred. Do not implement automatic tuning until power state, GPU headroom, latency and drops can be measured.
 
 ## Interaction
 
-Prioritize borderless cinematic viewing on OLED, pure black surroundings, restrained accents, rounded floating controls, subtle highlights, auto-hide and independent GPU composition. Support keyboard navigation, high DPI, reduced motion, UI Automation and system media controls. Avoid continuous repainting, expensive full-screen blur and UI-induced video brightness changes. Current scope is the keyboard prototype only.
+Prioritize borderless cinematic viewing on OLED, pure black surroundings, restrained accents, rounded floating controls, subtle highlights, auto-hide and independent GPU composition. Support keyboard navigation, high DPI, reduced motion, UI Automation and system media controls. Avoid continuous repainting, expensive full-screen blur and UI-induced video brightness changes. See [native UI status](PHASE4.md) for current coverage and remaining tests.
