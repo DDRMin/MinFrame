@@ -250,9 +250,9 @@ impl Ui {
                 _ => Face::Icon(icon(b, self)),
             };
             let label = if wide && matches!(b, Back | Forward) {
-                format!("{label} {} seconds", a.value(Key::Seek))
+                format!("{label} {} seconds", self.bindings.profile().steps[0])
             } else if b == Speed {
-                format!("{:.2} ×", self.speed as f32 / 4.)
+                format!("{:.2} ×", self.speed as f32 / 100.)
             } else {
                 label.to_owned()
             };

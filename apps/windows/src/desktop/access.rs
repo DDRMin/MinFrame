@@ -100,6 +100,21 @@ impl Access {
                 state.serial
             };
             let mut label = n.label.clone();
+            if action == Action::Parent && matches!(menu, Some(Menu::Conflict(..))) {
+                // Announce both commands and their context before offering a destructive choice.
+                for n in u
+                    .frame
+                    .panels
+                    .iter()
+                    .filter(|p| p.kind == Kind::Popup)
+                    .flat_map(|p| &p.nodes)
+                    .take(4)
+                {
+                    if let Face::Row(value) = &n.face {
+                        label.push_str(&format!(", {} {value}", n.label))
+                    }
+                }
+            }
             let (kind, value) = match &n.face {
                 Face::Slider(v, ..) => (UIA_SliderControlTypeId, *v as f64 * 100.),
                 Face::Settings(Widget::Level(k)) => {

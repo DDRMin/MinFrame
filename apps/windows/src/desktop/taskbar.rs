@@ -57,10 +57,10 @@ impl Taskbar {
 
     pub fn hidden_interval(&self, u: &Ui) -> Option<u32> {
         let duration = u.details.duration;
-        // Milliseconds per percentage point. Speed is stored in quarter steps.
+        // Milliseconds per percentage point. Speed is stored in percent.
         (self.list.is_some() && u.stage == Stage::Playing && duration.is_finite() && duration > 0.)
             .then(|| {
-                let rate = f64::from(u.speed.max(1)) / 4.;
+                let rate = f64::from(u.speed.max(1)) / 100.;
                 (duration * 10. / rate).clamp(300., 60_000.) as u32
             })
     }

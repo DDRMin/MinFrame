@@ -23,6 +23,8 @@ use windows::{
     core::Error,
 };
 
+const WM_APP_TEST_RESET: u32 = WM_APP + 11;
+const WM_APP_TEST_REPORT: u32 = WM_APP + 12;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Default)]
@@ -81,7 +83,7 @@ impl Session {
 #[derive(Default)]
 struct Transport {
     state: State,
-    speed: u8,
+    speed: u16,
     volume: u8,
     restore: Option<(f64, bool)>,
     seek: Option<(Instant, f64)>,
@@ -121,7 +123,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
     }
     let mut fullscreen = None;
     let mut transport = Transport {
-        speed: 4,
+        speed: 100,
         volume: 100,
         ..Default::default()
     };
@@ -152,7 +154,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
             front.ui.stage = if let Some(error) = failure.take() {
                 front.ui.error = error;
                 Stage::Error
-            } else if files.is_empty() {
+            } else if files.is_empty() || front.ui.stage == Stage::Idle {
                 Stage::Idle
             } else {
                 Stage::Ended
@@ -224,8 +226,8 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                             active = i < files.len()
                         }
                         _ => {
-                            files.clear();
-                            index = 0;
+                            // Keep the last local selection in memory for Reopen.
+                            front.ui.stage = Stage::Idle;
                             active = false
                         }
                     }
@@ -260,6 +262,17 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 Request::Pass => (),
             }
             match msg.message {
+                // Private desktop regression messages, inert outside diagnostic launches.
+                WM_APP_TEST_RESET if options.diagnostics && active && !waiting => {
+                    monitor = display::monitor(window.hwnd);
+                    output = display::query(monitor);
+                    transport.reset = false;
+                    rebuild = true;
+                }
+                WM_APP_TEST_REPORT if options.diagnostics && !waiting => {
+                    front.report();
+                    player.sample();
+                }
                 WAKE => {
                     loop {
                         let event = match player.next_event() {
@@ -450,42 +463,6 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                         rebuild = session.check().is_err();
                     }
                 }
-                WM_KEYDOWN if !waiting => {
-                    dirty = true;
-                    let repeat = msg.lParam.0 & (1 << 30) != 0;
-                    match msg.wParam.0 {
-                        0x1b if fullscreen.is_none() => return Ok(()),
-                        0x46 | 0x7a | 0x1b if !repeat => window.toggle(&mut fullscreen)?,
-                        0x49 if !repeat => {
-                            player.describe();
-                            player.sample();
-                            session.view.inspect(session.output)?;
-                        }
-                        0x52 if !repeat => {
-                            monitor = display::monitor(window.hwnd);
-                            output = display::query(monitor);
-                            transport.reset = false;
-                            rebuild = true;
-                        }
-                        key => {
-                            if let Some(cmd) = key_command(key, repeat, &transport) {
-                                let result = match cmd {
-                                    Command::Seek(offset) => player.seek_interactive(offset),
-                                    _ => player.send(cmd),
-                                };
-                                match result {
-                                    Ok(()) => match cmd {
-                                        Command::Pause(value) => transport.state.paused(value),
-                                        Command::Volume(value) => transport.volume = value,
-                                        Command::Speed(value) => transport.speed = value,
-                                        Command::Seek(_) => (),
-                                    },
-                                    Err(e) => eprintln!("level=warn command={cmd:?} error={e:?}"),
-                                }
-                            }
-                        }
-                    }
-                }
                 _ => {
                     // SAFETY: dispatch the unchanged message on its receiving thread.
                     unsafe {
@@ -495,10 +472,6 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 }
             }
             if dirty && !rebuild {
-                if msg.message == WM_KEYDOWN {
-                    front.sync(&transport, &session.player);
-                    front.ui.fullscreen = fullscreen.is_some()
-                }
                 front.paint(&window, &session)?;
                 if options.diagnostics && msg.message == WAKE && !waiting {
                     front.report()
@@ -528,6 +501,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 session.player.send(Command::Speed(transport.speed))?;
                 session.player.send(Command::Volume(transport.volume))?;
                 session.player.mute(front.ui.muted)?;
+                session.player.repeat_section(front.ui.section.active())?;
                 session.player.open(&files[index])?;
                 front.paint(&window, &session)?;
             }
@@ -544,22 +518,6 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
     Ok(())
 }
 
-fn key_command(key: usize, repeat: bool, t: &Transport) -> Option<Command> {
-    if !matches!(t.state, State::Playing | State::Paused) {
-        return None;
-    }
-    Some(match key {
-        0x20 if !repeat => Command::Pause(t.state != State::Paused),
-        0x25 => Command::Seek(-5),
-        0x27 => Command::Seek(5),
-        0x26 => Command::Volume((t.volume + 5).min(100)),
-        0x28 => Command::Volume(t.volume.saturating_sub(5)),
-        0xdb => Command::Speed((t.speed - 1).max(1)),
-        0xdd => Command::Speed((t.speed + 1).min(16)),
-        0x08 => Command::Speed(4),
-        _ => return None,
-    })
-}
 fn smoke_controls(
     window: &Window,
     fullscreen: &mut Option<WINDOWPLACEMENT>,
@@ -569,11 +527,11 @@ fn smoke_controls(
     player.send(Command::Pause(true))?;
     player.send(Command::Volume(35))?;
     t.volume = 35;
-    player.send(Command::Speed(5))?;
+    player.send(Command::Speed(125))?;
     if !player.paused() || player.volume() != Some(35.0) || player.speed() != Some(1.25) {
         return Err("pause/volume/speed readback failed".into());
     }
-    player.send(Command::Speed(4))?;
+    player.send(Command::Speed(100))?;
     window.toggle(fullscreen)?;
     window.toggle(fullscreen)?;
     window.resize_test()?;
@@ -591,29 +549,5 @@ fn notify(token: usize) {
     // SAFETY: only posts a value to our HWND. Callback is removed before destruction.
     unsafe {
         let _ = PostMessageW(Some(HWND(token as *mut _)), WAKE, WPARAM(0), LPARAM(0));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn controls_require_loaded_media_and_obey_limits() {
-        let mut t = Transport {
-            speed: 1,
-            volume: 100,
-            ..Default::default()
-        };
-        assert!(key_command(0x20, false, &t).is_none());
-        t.state.update(&Event::Loaded);
-        assert!(key_command(0x20, true, &t).is_none());
-        assert!(matches!(
-            key_command(0xdb, false, &t),
-            Some(Command::Speed(1))
-        ));
-        assert!(matches!(
-            key_command(0x26, false, &t),
-            Some(Command::Volume(100))
-        ));
     }
 }

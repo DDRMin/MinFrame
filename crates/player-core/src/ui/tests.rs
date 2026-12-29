@@ -263,7 +263,7 @@ fn wide_metadata_chapters_and_transport() {
         "Golden Hour",
         "960p",
         "HEVC  ·  10-bit  ·  23.976 FPS",
-        "Seek back 10 seconds",
+        "Seek back 5 seconds",
     ] {
         assert!(p.nodes.iter().any(|n| n.label == label), "{label}");
     }
@@ -279,7 +279,7 @@ fn wide_metadata_chapters_and_transport() {
         assert!(u.frame.node(b.into()).unwrap().rect.x > play.x);
     }
     u.preview = Some(0.5);
-    u.a.set(Key::Seek, 4);
+    u.bindings.step(0, 30).unwrap();
     u.a.set(Key::Width, 3);
     u.a.toggle(Button::Audio);
     u.layout(1920., 720.);

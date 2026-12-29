@@ -48,7 +48,7 @@ impl Page {
             Self::Timeline => "Timeline",
             Self::Behavior => "Window & visibility",
             Self::Access => "Motion & accessibility",
-            Self::Input => "Keyboard & mouse",
+            Self::Input => "Keyboard shortcuts",
             Self::Buttons => "Arrange buttons",
             Self::Presets => "Presets",
         }
@@ -203,7 +203,7 @@ impl Appearance {
                 Key::Radius => return 5,
                 Key::Border => return 1,
                 Key::Bottom => return 2,
-                Key::Seek | Key::Rail | Key::Progress => return 2,
+                Key::Rail | Key::Progress => return 2,
                 _ => {}
             }
         }
@@ -224,6 +224,9 @@ impl Appearance {
         } else {
             key.initial()
         }
+    }
+    pub(super) fn explicit(&self, k: Key) -> bool {
+        self.choices.contains_key(&k)
     }
     pub fn get(&self, key: Key) -> usize {
         self.choices

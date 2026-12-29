@@ -2,6 +2,20 @@ use super::*;
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum Menu {
     More,
+    Bindings(usize),
+    Record(usize, Option<usize>),
+    Conflict(usize, Option<usize>),
+    Categories,
+    Profiles,
+    Steps,
+    Step(usize),
+    Restore,
+    Name,
+    GoTo,
+    Details,
+    Summary,
+    Section,
+    System,
     Settings,
     Style,
     Category(Page),
@@ -45,21 +59,21 @@ pub(super) struct PickerSize {
     pub size: f32,
     pub width: f32,
 }
-pub const SPEEDS: [u8; 9] = [1, 2, 3, 4, 5, 6, 8, 12, 16];
+pub const SPEEDS: [u16; 9] = [25, 50, 75, 100, 125, 150, 200, 300, 400];
 pub struct Row(pub String, pub String, pub Option<Action>, pub bool);
 impl Row {
-    fn new(label: impl Into<String>, action: impl Into<Action>) -> Self {
+    pub(super) fn new(label: impl Into<String>, action: impl Into<Action>) -> Self {
         Self(label.into(), String::new(), Some(action.into()), false)
     }
-    fn mark(mut self, on: bool) -> Self {
+    pub(super) fn mark(mut self, on: bool) -> Self {
         self.3 = on;
         self
     }
-    fn value(mut self, v: &str) -> Self {
+    pub(super) fn value(mut self, v: &str) -> Self {
         self.1 = v.into();
         self
     }
-    fn link(label: impl Into<String>, m: Menu) -> Self {
+    pub(super) fn link(label: impl Into<String>, m: Menu) -> Self {
         Self::new(label, Action::Menu(m)).value("›")
     }
 }
@@ -81,9 +95,9 @@ impl Ui {
         let mut rows = vec![];
         let title = match menu {
             Menu::More => {
-                rows.push(Row::new("Open file", Action::Open).value("Ctrl+O"));
+                rows.push(Row::new("Open file", Action::Open));
                 rows.push(Row::new("Open folder", Action::Folder));
-                rows.push(Row::link("Settings", Menu::Settings).value("Ctrl+,"));
+                rows.push(Row::link("Settings", Menu::Settings));
                 rows.push(Row::link("Appearance", Menu::Category(Page::Appearance)));
                 if self.playing() {
                     rows.push(Row::new(
@@ -117,14 +131,14 @@ impl Ui {
                     }
                     rows.push(Row::new("Save video frame…", Action::Screenshot(false)));
                     rows.push(Row::new("Frame with subtitles…", Action::Screenshot(true)));
-                    rows.push(Row::new("Playback diagnostics", Action::Info).value("I"));
+                    rows.push(Row::new("Playback diagnostics", Action::Info));
+                    rows.push(Row::link("A–B repeat", Menu::Section));
+                    rows.push(Row::new("Load subtitles…", Action::Op(Op::LoadSub)));
+                    rows.push(Row::link("Go to time…", Menu::GoTo));
                 }
                 rows.push(Row::new("Always on top", Action::Top).mark(self.top));
-                rows.push(
-                    Row::new("Fullscreen", Fullscreen)
-                        .mark(self.fullscreen)
-                        .value("F11"),
-                );
+                rows.push(Row::new("Fullscreen", Fullscreen).mark(self.fullscreen));
+                rows.push(Row::new("Quit", Action::Close));
                 "MinFrame"
             }
             Menu::Style => {
@@ -134,9 +148,24 @@ impl Ui {
                 for p in Page::ALL {
                     rows.push(Row::link(p.title(), Menu::Category(p)))
                 }
-                rows.push(Row::new("Restore all defaults", Action::Reset(None)));
+                rows.push(Row::new("Reset appearance defaults", Action::Reset(None)));
                 "Settings"
             }
+            INPUT
+            | Menu::Bindings(_)
+            | Menu::Record(..)
+            | Menu::Conflict(..)
+            | Menu::Categories
+            | Menu::Profiles
+            | Menu::Steps
+            | Menu::Step(_)
+            | Menu::Restore
+            | Menu::Name
+            | Menu::GoTo
+            | Menu::Details
+            | Menu::Section
+            | Menu::Summary
+            | Menu::System => self.editor_rows(menu, &mut rows),
             Menu::Category(page) => {
                 for &k in Key::ALL.iter().filter(|k| k.page() == page) {
                     rows.push(Row::new(k.label(), Action::Choice(k)).value(a.value(k)));
@@ -185,7 +214,7 @@ impl Ui {
             Menu::Speed => {
                 for (i, &s) in SPEEDS.iter().enumerate() {
                     rows.push(
-                        Row::new(format!("{}×", s as f32 / 4.), Action::Item(i))
+                        Row::new(format!("{}×", s as f32 / 100.), Action::Item(i))
                             .mark(s == self.speed),
                     )
                 }
@@ -250,6 +279,16 @@ impl Ui {
                 "Playlist"
             }
         };
+        for row in &mut rows {
+            if let Some(action) = row.2
+                && (row.1.is_empty() || row.1 == "›")
+            {
+                let keys = self.bindings.label(action);
+                if !keys.is_empty() {
+                    row.1 = keys
+                }
+            }
+        }
         if rows.is_empty() {
             rows.push(Row("None in this file".into(), String::new(), None, false))
         }
@@ -263,6 +302,12 @@ impl Ui {
 impl Menu {
     pub fn parent(self) -> Option<Menu> {
         match self {
+            Self::Record(i, _) | Self::Conflict(i, _) => Some(Self::Bindings(i)),
+            Self::Bindings(_) | Self::Categories | Self::Steps | Self::Profiles | Self::Restore => {
+                Some(INPUT)
+            }
+            Self::Step(_) => Some(Self::Steps),
+            Self::Name => Some(Self::Profiles),
             Self::Style => Some(Self::Category(Page::Appearance)),
             Self::Category(_) => Some(Self::Settings),
             Self::Edit(_) => Some(Self::Category(Page::Buttons)),

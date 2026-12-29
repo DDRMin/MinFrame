@@ -103,14 +103,23 @@ pub fn alert(hwnd: HWND, s: &str) {
 pub enum Purpose {
     Media,
     Folder,
+    Subtitle,
+    LoadKeys,
+    SaveKeys,
     LoadPreset,
     SavePreset,
     Frame,
 }
 pub fn pick(hwnd: HWND, purpose: Purpose, base: Option<&Path>) -> Result<Option<PathBuf>> {
     let folder = purpose == Purpose::Folder;
-    let preset = matches!(purpose, Purpose::LoadPreset | Purpose::SavePreset);
-    let save = matches!(purpose, Purpose::Frame | Purpose::SavePreset);
+    let preset = matches!(
+        purpose,
+        Purpose::LoadKeys | Purpose::SaveKeys | Purpose::LoadPreset | Purpose::SavePreset
+    );
+    let save = matches!(
+        purpose,
+        Purpose::Frame | Purpose::SaveKeys | Purpose::SavePreset
+    );
     // SAFETY: shell dialogs run on the owner STA. Copy the path and free the shell allocation.
     unsafe {
         let d: IFileDialog = CoCreateInstance(
@@ -133,7 +142,14 @@ pub fn pick(hwnd: HWND, purpose: Purpose, base: Option<&Path>) -> Result<Option<
         d.SetOptions(flags)?;
         if preset {
             d.SetDefaultExtension(w!("toml"))?;
-            d.SetTitle(w!("MinFrame appearance preset (.toml)"))?
+            if matches!(purpose, Purpose::LoadKeys | Purpose::SaveKeys) {
+                d.SetTitle(w!("MinFrame shortcut preset (.toml)"))?
+            } else {
+                d.SetTitle(w!("MinFrame appearance preset (.toml)"))?
+            }
+        }
+        if purpose == Purpose::Subtitle {
+            d.SetTitle(w!("Load local subtitles"))?;
         }
         if purpose == Purpose::Frame {
             d.SetDefaultExtension(w!("png"))?;
@@ -245,6 +261,59 @@ fn read(path: &Path) -> Result<Appearance> {
         .take(32769)
         .read_to_string(&mut text)?;
     Ok(Appearance::decode(&text)?)
+}
+fn bounded(path: &Path, limit: u64) -> Result<String> {
+    let mut data = String::new();
+    fs::File::open(path)?
+        .take(limit + 1)
+        .read_to_string(&mut data)?;
+    if data.len() as u64 > limit {
+        return Err("Shortcut file too large".into());
+    }
+    Ok(data)
+}
+pub fn load_keys(a: &Appearance) -> Result<Shortcuts> {
+    let path = root()?.join("shortcuts.toml");
+    if path.try_exists()? {
+        Ok(Shortcuts::decode(&bounded(&path, 524288)?)?)
+    } else {
+        let keys = Shortcuts::migrate(a);
+        if keys.active() == "Custom" {
+            save_keys(&keys)?
+        }
+        Ok(keys)
+    }
+}
+pub fn save_keys(keys: &Shortcuts) -> Result<()> {
+    write(&root()?.join("shortcuts.toml"), keys.encode()?)
+}
+pub fn transfer_keys(h: HWND, keys: &mut Shortcuts, import: bool) -> Result<bool> {
+    let Some(path) = pick(
+        h,
+        if import {
+            Purpose::LoadKeys
+        } else {
+            Purpose::SaveKeys
+        },
+        None,
+    )?
+    else {
+        return Ok(false);
+    };
+    if import {
+        keys.import(
+            path.file_stem()
+                .and_then(|v| v.to_str())
+                .ok_or("Choose a valid preset filename")?,
+            &bounded(&path, 65536)?,
+        )?;
+    } else {
+        if path.parent() == Some(root()?.as_path()) {
+            return Err("Export outside the preferences folder".into());
+        }
+        write(&path, keys.export()?)?
+    }
+    Ok(import)
 }
 pub fn load() -> Result<Appearance> {
     let p = root()?.join("appearance.toml");

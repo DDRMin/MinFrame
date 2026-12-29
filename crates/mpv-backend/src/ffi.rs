@@ -491,6 +491,89 @@ impl Player {
             if subtitles { "subtitles" } else { "video" },
         ])
     }
+    /// Directional fast seek. The demuxer decides which indexed frame is reachable.
+    pub fn keyframe(&mut self, forward: bool) -> Result<(), String> {
+        if self.seek_pending {
+            return Ok(());
+        }
+        self.submit_seek(if forward { 0.01 } else { -0.01 }, c"relative+keyframes")
+    }
+    /// Disable before changing points so the engine never sees an inverted range.
+    pub fn repeat_section(&mut self, points: Option<(f64, f64)>) -> Result<(), String> {
+        if points.is_some_and(|(a, b)| !a.is_finite() || !b.is_finite() || a < 0. || b <= a) {
+            return Err("Invalid repeat points".into());
+        }
+        self.command(&["set", "ab-loop-b", "no"])?;
+        if let Some((a, b)) = points {
+            self.command(&["set", "ab-loop-a", &a.to_string()])?;
+            self.command(&["set", "ab-loop-b", &b.to_string()])
+        } else {
+            self.command(&["set", "ab-loop-a", "no"])
+        }
+    }
+    /// Frame stepping always leaves transport paused. Backward stepping depends on seekability.
+    pub fn frame(&mut self, forward: bool) -> Result<(), String> {
+        self.command(&[if forward {
+            "frame-step"
+        } else {
+            "frame-back-step"
+        }])
+    }
+    /// File picker paths are canonical local files passed as a single literal argument.
+    pub fn add_subtitle(&mut self, file: &Media) -> Result<(), String> {
+        if !std::path::Path::new(file.path())
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| {
+                matches!(
+                    e.to_ascii_lowercase().as_str(),
+                    "srt" | "vtt" | "ass" | "ssa" | "sup" | "sub" | "idx"
+                )
+            })
+        {
+            return Err("Choose a local subtitle file".into());
+        }
+        self.command(&["sub-add", file.path(), "select"])
+    }
+    pub fn toggle_subtitles(&mut self) -> Result<(), String> {
+        self.command(&["cycle", "sub-visibility"])
+    }
+    /// Signed millisecond changes, with zero reserved for reset.
+    pub fn delay(&mut self, sub: bool, ms: i32) -> Result<(), String> {
+        if !(-100000..=100000).contains(&ms) {
+            return Err("Invalid delay".into());
+        }
+        self.command(&[
+            if ms == 0 { "set" } else { "add" },
+            if sub { "sub-delay" } else { "audio-delay" },
+            &(ms as f64 / 1000.).to_string(),
+        ])
+    }
+    pub fn subtitle_position(&mut self, delta: i32) -> Result<(), String> {
+        if delta == 0 {
+            return self.command(&["set", "sub-pos", "100"]);
+        }
+        let current = self
+            .property(c"sub-pos")
+            .and_then(|s| s.parse::<f64>().ok())
+            .ok_or("Subtitle position unavailable")?;
+        self.command(&[
+            "set",
+            "sub-pos",
+            &(current + delta as f64).clamp(0., 150.).to_string(),
+        ])
+    }
+    pub fn subtitle_scale(&mut self, delta: i32) -> Result<(), String> {
+        let current = self
+            .property(c"sub-scale")
+            .and_then(|s| s.parse::<f64>().ok())
+            .ok_or("Subtitle scale unavailable")?;
+        self.command(&[
+            "set",
+            "sub-scale",
+            &(current + delta as f64 / 100.).clamp(0.1, 10.).to_string(),
+        ])
+    }
     /// Set the engine mute switch without changing volume.
     pub fn mute(&mut self, on: bool) -> Result<(), String> {
         self.command(&["set", "mute", if on { "yes" } else { "no" }])
@@ -717,7 +800,7 @@ impl Playback for Player {
             }
             Command::Volume(percent) => self.command(&["set", "volume", &percent.to_string()]),
             Command::Speed(steps) => {
-                self.command(&["set", "speed", &(f64::from(steps) / 4.0).to_string()])
+                self.command(&["set", "speed", &(f64::from(steps) / 100.0).to_string()])
             }
         }
     }

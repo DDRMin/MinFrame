@@ -158,6 +158,7 @@ impl Painter {
             painter: self,
             feedback,
             a: &u.a,
+            seconds: u.bindings.profile().steps[0],
             c: Palette::new(&u.a, u.policy),
             glass_feedback: !u.policy.battery
                 && u.policy.material(&u.a, p.kind == Kind::Popup) != Material::Solid,
@@ -174,6 +175,7 @@ struct Canvas<'a> {
     painter: &'a mut Painter,
     feedback: &'a Feedback,
     a: &'a Appearance,
+    seconds: u16,
     c: Palette,
     glass_feedback: bool,
 }
@@ -599,7 +601,7 @@ impl Canvas<'_> {
                 } else if value == "›" {
                     24.
                 } else {
-                    (r.w * 0.43).min(147.)
+                    (r.w * 0.48).min(242.)
                 };
                 let x = if n.selected {
                     self.text(

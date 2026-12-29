@@ -1,5 +1,13 @@
 //! Portable presentation model. All layout and input coordinates are logical units.
 mod appearance;
+mod editor;
+mod navigation;
+pub use navigation::*;
+mod registry;
+mod shortcuts;
+pub use editor::*;
+pub use registry::*;
+pub use shortcuts::*;
 mod layout;
 mod liquid;
 mod settings;
@@ -46,6 +54,8 @@ pub enum Stage {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    Op(Op),
+    Edit(Edit),
     Button(Button),
     Seek,
     Open,
@@ -56,6 +66,7 @@ pub enum Action {
     Info,
     Screenshot(bool),
     Menu(Menu),
+    Parent,
     CloseMenu,
     Choice(Key),
     Choose(Key, usize),
@@ -203,6 +214,8 @@ pub struct Details {
     pub subtitles: Vec<(i64, String, bool)>,
 }
 pub struct Ui {
+    pub bindings: Shortcuts,
+    pub editor: Editor,
     pub a: Appearance,
     pub policy: Policy,
     pub stage: Stage,
@@ -210,11 +223,12 @@ pub struct Ui {
     pub error: String,
     pub volume: u8,
     pub muted: bool,
-    pub speed: u8,
+    pub speed: u16,
     pub fullscreen: bool,
     pub maximized: bool,
     pub top: bool,
     pub details: Details,
+    pub section: Section,
     pub files: Vec<String>,
     pub current: usize,
     pub presets: Vec<String>,
@@ -230,6 +244,8 @@ pub struct Ui {
 impl Ui {
     pub fn new(a: Appearance, policy: Policy) -> Self {
         Self {
+            bindings: Shortcuts::migrate(&a),
+            editor: Editor::default(),
             a,
             policy,
             stage: Stage::Idle,
@@ -237,11 +253,12 @@ impl Ui {
             error: String::new(),
             volume: 100,
             muted: false,
-            speed: 4,
+            speed: 100,
             fullscreen: false,
             maximized: false,
             top: false,
             details: Details::default(),
+            section: Section::default(),
             files: vec![],
             current: 0,
             presets: vec![],
@@ -296,6 +313,22 @@ impl Ui {
         });
         self.focus = (keyboard && menu == Menu::Playlist && self.current < self.files.len())
             .then_some(Action::Item(self.current));
+        match menu {
+            INPUT => self.focus = Some(Action::Edit(Edit::Search)),
+            Menu::Record(i, k) => {
+                self.editor.captured = None;
+                self.editor.bar = k
+                    .and_then(|j| self.bindings.keys(&ACTIONS[i]).get(j))
+                    .is_some_and(|v| v.starts_with("Bar+"));
+                self.focus = Some(Action::Edit(Edit::Capture))
+            }
+            Menu::Conflict(..) => self.focus = Some(Action::Parent),
+            Menu::GoTo | Menu::Step(_) | Menu::Name => {
+                self.editor.text.clear();
+                self.focus = Some(Action::Edit(Edit::Field))
+            }
+            _ => (),
+        }
         self.hover = None;
     }
     pub fn dismiss(&mut self) {

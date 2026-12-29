@@ -33,7 +33,7 @@ impl Canvas<'_> {
         }
         self.text(
             Rect::new(x - 12., y - 4., 24., 14.),
-            self.a.value(Key::Seek),
+            &self.seconds.to_string(),
             12.,
             ink,
             true,

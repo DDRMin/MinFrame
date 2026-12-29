@@ -23,6 +23,8 @@ pub(super) const PAUSE_ICON: u16 = 3;
 fn resource_id(id: u16) -> PCWSTR {
     PCWSTR(std::ptr::without_provenance(usize::from(id)))
 }
+pub(super) const MEDIA: u32 = WM_APP + 6;
+pub(super) const LOST: u32 = WM_APP + 7;
 pub(super) const TASKBAR: u32 = WM_APP + 5;
 const TASKBAR_MESSAGE: WINDOW_LONG_PTR_INDEX = WINDOW_LONG_PTR_INDEX(size_of::<isize>() as i32);
 pub(super) const CANCEL: u32 = WM_APP + 4;
@@ -339,6 +341,19 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                     return tree.clone().object(h, w, l);
                 }
                 return DefWindowProcW(h, msg, w, l);
+            }
+            WM_KILLFOCUS | WM_ACTIVATEAPP if msg == WM_KILLFOCUS || w.0 == 0 => {
+                let _ = PostMessageW(Some(h), LOST, WPARAM(0), LPARAM(0));
+                return DefWindowProcW(h, msg, w, l);
+            }
+            WM_APPCOMMAND if (11..=14).contains(&((l.0 >> 16) & 0xfff)) => {
+                let _ = PostMessageW(
+                    Some(h),
+                    MEDIA,
+                    WPARAM(((l.0 >> 16) & 0xfff) as usize),
+                    LPARAM(0),
+                );
+                return LRESULT(1);
             }
             WM_CAPTURECHANGED | WM_CANCELMODE => {
                 let _ = PostMessageW(Some(h), CANCEL, WPARAM(0), LPARAM(0));

@@ -434,6 +434,11 @@ impl Ui {
                 Mute if self.muted => "Unmute",
                 _ => b.name(),
             };
+            let label = if matches!(b, Back | Forward) {
+                format!("{label} {} seconds", self.bindings.profile().steps[0])
+            } else {
+                label.to_owned()
+            };
             p.add(rect, label, face, Some(b.into()));
             left += bw(b) + gap;
         }
@@ -451,7 +456,14 @@ impl Ui {
                 self.a.get(Key::Clock),
             ),
             Action::Button(Button::Volume) => format!("{}%", self.volume),
-            _ => n.label.clone(),
+            _ => {
+                let keys = self.bindings.label(a);
+                if keys.is_empty() {
+                    n.label.clone()
+                } else {
+                    format!("{}  ·  {keys}", n.label)
+                }
+            }
         };
         let width = (s.len() as f32 * 7. + 24.).min(w - 8.);
         let x = if a == Action::Seek {
@@ -496,14 +508,37 @@ impl Ui {
         let (title, rows, len) = self.menu_page(menu, pop.scroll, capacity);
         let info = self.popup.as_mut()?;
         let width = (w - 16.).min(match menu {
+            INPUT
+            | Menu::Bindings(_)
+            | Menu::Record(..)
+            | Menu::Conflict(..)
+            | Menu::Categories
+            | Menu::Profiles
+            | Menu::Steps
+            | Menu::Step(_)
+            | Menu::Restore
+            | Menu::Name
+            | Menu::GoTo
+            | Menu::Details
+            | Menu::Summary
+            | Menu::System => 520.,
+            Menu::More => 374.,
             Menu::Category(_) => 346.,
             _ => 276.,
         });
         let count = rows.len();
         info.scroll = info.scroll.min(len - count);
         let height = 54. + count as f32 * ROW;
-        let anchor = info.anchor;
-        let y = if anchor.y > height + 16. {
+        let centered =
+            width > 374. || matches!(menu, INPUT | Menu::Record(..) | Menu::Conflict(..));
+        let anchor = if centered {
+            Rect::new(w / 2., 0., 0., 0.)
+        } else {
+            info.anchor
+        };
+        let y = if centered {
+            (h - height) / 2.
+        } else if anchor.y > height + 16. {
             anchor.y - height - 8.
         } else {
             anchor.y + anchor.h + 6.
@@ -540,7 +575,11 @@ impl Ui {
             } else {
                 '\u{e8bb}'
             }),
-            Some(back.map(Action::Menu).unwrap_or(Action::CloseMenu)),
+            Some(if back.is_some() {
+                Action::Parent
+            } else {
+                Action::CloseMenu
+            }),
         );
         for (i, Row(label, value, act, selected)) in rows.into_iter().enumerate() {
             let rect = Rect::new(r.x + 7., r.y + 44. + i as f32 * ROW, width - 14., ROW);

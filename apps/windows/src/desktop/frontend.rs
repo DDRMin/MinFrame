@@ -4,6 +4,8 @@ use player_core::{Effects, ui::*};
 use std::path::Path;
 use windows::Win32::UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, Shell::HDROP};
 mod actions;
+mod editing;
+mod keys;
 const SLOW: usize = 15;
 const CLOCK: usize = 11;
 const HIDE: usize = 12;
@@ -38,6 +40,8 @@ pub(super) struct Frontend {
     diagnostics: bool,
     failed: bool,
     slow: bool,
+    last_speed: u16,
+    click: Option<Chord>,
 }
 impl Frontend {
     pub fn new(settings: &Settings, files: &[Media], diagnostics: bool) -> Self {
@@ -50,6 +54,10 @@ impl Frontend {
             shell::preferences(settings.effects == Effects::Minimal, false),
         );
         ui.presets = shell::presets();
+        match shell::load_keys(&ui.a) {
+            Ok(keys) => ui.bindings = keys,
+            Err(e) => eprintln!("event=invalid_shortcuts error={e:?}"),
+        }
         let mut f = Self {
             ui,
             overlay: Overlay::default(),
@@ -60,6 +68,8 @@ impl Frontend {
             diagnostics,
             failed: false,
             slow: false,
+            last_speed: 100,
+            click: None,
         };
         f.playlist(files);
         f
@@ -85,6 +95,7 @@ impl Frontend {
         u.title = u.files[i].clone();
         u.stage = Stage::Loading;
         u.details = Details::default();
+        u.section = Section::default();
         u.dismiss();
         u.focus = None;
         u.hover = None;
@@ -315,14 +326,44 @@ impl Frontend {
         let mut action = None;
         let mut anchor = None;
         let mut step = 1;
-        let keyboard = msg.message == WM_KEYDOWN;
+        let keyboard = matches!(msg.message, WM_KEYDOWN | WM_SYSKEYDOWN | window::MEDIA);
         let s = self.scale;
         let point = (
             (msg.lParam.0 as i16) as f32 / s,
             ((msg.lParam.0 >> 16) as i16) as f32 / s,
         );
         let u = &mut self.ui;
+        let menu = pop_menu(u);
+        if matches!(menu, Menu::Record(..))
+            && let Some(c) = keys::mouse(msg, false)
+        {
+            let pad = u.frame.hit(point) == Some(Action::Edit(Edit::Capture));
+            if msg.message == WM_MOUSEWHEEL && u.focus == Some(Action::Edit(Edit::Capture)) || pad {
+                u.capture(c);
+                return Ok(Request::None);
+            }
+        }
         match msg.message {
+            window::LOST => {
+                Self::cancel(w, CLICK);
+                self.click = None;
+                if matches!(menu, Menu::Record(..)) {
+                    u.editor.captured = None;
+                    u.focus = Some(Action::Edit(Edit::Capture))
+                }
+            }
+            window::MEDIA if (11..=14).contains(&key) => {
+                let c = Chord {
+                    key: ["MediaNext", "MediaPrevious", "MediaStop", "MediaPlay"][key - 11],
+                    mods: 0,
+                    bar: false,
+                };
+                if matches!(menu, Menu::Record(..)) {
+                    u.capture(c)
+                } else {
+                    action = u.route_input(c, false)
+                }
+            }
             window::TASKBAR => self.taskbar.connect(),
             access::INVOKE | access::RANGE | access::FOCUS => {
                 if let Some(a) = w.access.action(key) {
@@ -375,11 +416,12 @@ impl Frontend {
             WM_TIMER if key == CLICK => {
                 Self::cancel(w, CLICK);
                 if u.popup.is_none() && u.playing() {
-                    action = Some(Button::Play.into())
+                    action = self.click.take().and_then(|c| u.route_input(c, false))
                 }
             }
             WM_DROPFILES => return Ok(Request::Open(shell::dropped(HDROP(key as *mut _))?)),
-            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONUP => {
+            WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONUP
+            | WM_MBUTTONUP | WM_XBUTTONUP => {
                 let down = msg.message == WM_LBUTTONDOWN;
                 let hit = u.frame.hit(point);
                 let moved = (point.0 - u.pointer.0).abs() + (point.1 - u.pointer.1).abs();
@@ -441,9 +483,17 @@ impl Frontend {
                             return Ok(Request::Pass);
                         }
                     }
-                } else if msg.message == WM_RBUTTONUP {
+                } else if matches!(msg.message, WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP) {
                     Self::cancel(w, CLICK);
-                    action = Some(Action::Menu(Menu::More));
+                    if u.popup.is_some() || u.pressed.is_some() {
+                        return Ok(Request::None);
+                    }
+                    let bar = u
+                        .frame
+                        .panels
+                        .iter()
+                        .any(|p| p.kind == Kind::Transport && p.bounds.contains(point));
+                    action = keys::mouse(msg, bar).and_then(|c| u.route_input(c, false));
                     anchor = Some(Rect::new(point.0, point.1, 0., 0.))
                 } else if msg.message == WM_LBUTTONDBLCLK
                     && hit.is_none()
@@ -451,11 +501,7 @@ impl Frontend {
                     && u.playing()
                 {
                     Self::cancel(w, CLICK);
-                    action = match u.a.get(Key::Double) {
-                        0 => Some(Button::Fullscreen.into()),
-                        1 => Some(Button::Play.into()),
-                        _ => None,
-                    }
+                    action = keys::mouse(msg, false).and_then(|c| u.route_input(c, false));
                 } else if down || msg.message == WM_LBUTTONDBLCLK {
                     u.focus = None;
                     u.pressed = hit;
@@ -467,12 +513,13 @@ impl Frontend {
                         if a.slider() {
                             self.slider(a, point.0, p, t, false)?
                         }
-                    } else if u.playing() && !u.frame.contains(point) && u.a.get(Key::Click) != 2 {
-                        if u.a.get(Key::Click) == 0 {
+                    } else if u.playing() && !u.frame.contains(point) {
+                        self.click =
+                            keys::mouse(msg, false).filter(|&c| u.route_input(c, false).is_some());
+                        if self.click.is_some() {
                             // SAFETY: read-only double-click interval.
                             w.timer(CLICK, unsafe { GetDoubleClickTime() })?
                         }
-                        self.wake(w)
                     }
                 } else if let Some(a) = u.pressed.take() {
                     // SAFETY: release our own thread's previous mouse capture.
@@ -524,120 +571,50 @@ impl Frontend {
                         return Ok(Request::None);
                     }
                     u.scroll(if up { -3 } else { 3 })
-                } else if u.playing() {
-                    match u.a.get(Key::Wheel) {
-                        0 => {
-                            let v = if up {
-                                (t.volume + 5).min(100)
-                            } else {
-                                t.volume.saturating_sub(5)
-                            };
-                            p.send(Command::Volume(v))?;
-                            t.volume = v;
-                            u.volume = v
-                        }
-                        1 => p.seek_interactive(
-                            u.a.number(Key::Seek) as i32 * if up { 1 } else { -1 },
-                        )?,
-                        _ => (),
+                } else if u.playing() && u.pressed.is_none() {
+                    let mut xy = POINT {
+                        x: msg.lParam.0 as i16 as i32,
+                        y: (msg.lParam.0 >> 16) as i16 as i32,
+                    };
+                    // SAFETY: wheel messages carry screen coordinates, converted in owned storage.
+                    unsafe {
+                        windows::Win32::Graphics::Gdi::ScreenToClient(w.hwnd, &mut xy).ok()?;
                     }
-                    self.wake(w)
+                    let bar = u.frame.panels.iter().any(|p| {
+                        p.kind == Kind::Transport
+                            && p.bounds.contains((xy.x as f32 / s, xy.y as f32 / s))
+                    });
+                    action = keys::mouse(msg, bar).and_then(|c| u.route_input(c, false));
                 }
             }
-            WM_KEYDOWN if u.pressed.is_some_and(Action::slider) => return Ok(Request::None),
-            WM_KEYDOWN => {
-                // SAFETY: query the current message queue's modifier state only.
-                let (ctrl, shift) = unsafe { (GetKeyState(17) < 0, GetKeyState(16) < 0) };
-                if key == 0x78 {
-                    u.dismiss();
-                    u.focus = None;
-                    u.a.set(Key::Visibility, 0);
-                    u.show();
-                    shell::save(&u.a)?;
-                } else if key == 0x5d || key == 0x79 && shift {
-                    action = Some(Action::Menu(Menu::More))
-                } else if ctrl && key == 0x4f {
-                    action = Some(Action::Open)
-                } else if ctrl && key == 0xbc {
-                    action = Some(Action::Menu(Menu::Category(Page::Appearance)))
-                } else if key == 0x1b && u.popup.is_some() {
-                    u.dismiss()
-                } else if key == 0x1b && u.focus.is_some() {
-                    u.focus = None
-                } else if key == 0x7a && !repeat {
-                    u.dismiss();
-                    return Ok(Request::Toggle);
-                } else if key == 9 || u.popup.is_some() && matches!(key, 38 | 40) {
-                    u.show();
-                    if !u.controls() && u.popup.is_none() && u.playing() {
-                        return Ok(Request::None);
-                    }
-                    let reverse = if key == 9 { shift } else { key == 38 };
-                    if u.frame.panels.is_empty() {
-                        drawing::layout(u, w.size()?.0 as f32 / s, w.size()?.1 as f32 / s)
-                    }
-                    u.navigate(reverse)
-                } else if matches!(key, 13 | 32) && u.focus.is_some() && !repeat {
-                    action = u.focus
-                } else if u.popup.is_some() {
-                    if matches!(key, 37 | 39)
-                        && let Some(Action::Choose(k, i)) = u.focus
-                    {
-                        // Follow the visible card order, which differs from the on-disk indices.
-                        let values: Vec<_> = u
-                            .frame
-                            .focusables()
-                            .filter_map(|n| match n.action {
-                                Some(Action::Choose(key, value)) if key == k => Some(value),
-                                _ => None,
-                            })
-                            .collect();
-                        if let Some(pos) = values.iter().position(|v| *v == i) {
-                            let next = (pos as isize + if key == 37 { -1 } else { 1 })
-                                .rem_euclid(values.len() as isize)
-                                as usize;
-                            action = Some(Action::Choose(k, values[next]));
-                            u.focus = action;
-                        }
-                    } else if matches!(key, 37 | 39)
-                        && matches!(u.focus, Some(Action::Choice(_) | Action::Adjust(_)))
-                    {
-                        action = u.focus;
-                        step = if key == 37 { -1 } else { 1 }
-                    } else if key == 37 {
-                        action = pop_menu(u).parent().map(Action::Menu)
-                    } else if key == 39 {
-                        action = u.focus.filter(|a| matches!(a, Action::Menu(_)))
-                    }
-                } else if key == [0x46, 0x47, 0x58][u.a.get(Key::FullKey)] {
-                    if !repeat {
-                        return Ok(Request::Toggle);
-                    }
-                } else if key == [0x20, 0x4b, 0x50][u.a.get(Key::PlayKey)] && !repeat {
-                    if u.playing() {
-                        action = Some(Button::Play.into())
-                    }
-                } else if matches!(key, 37 | 39) && u.playing() {
-                    if u.focus == Some(Button::Volume.into()) {
-                        let v = if key == 39 {
-                            (t.volume + 5).min(100)
-                        } else {
-                            t.volume.saturating_sub(5)
-                        };
-                        p.send(Command::Volume(v))?;
-                        t.volume = v;
-                        u.volume = v
-                    } else {
-                        p.seek_interactive(
-                            u.a.number(Key::Seek) as i32 * if key == 37 { -1 } else { 1 },
-                        )?
-                    }
-                    self.wake(w)
-                } else if key == 0x49 {
-                    self.report();
+            WM_CHAR if u.text_entry() => {
+                if let Some(c) = char::from_u32(key as u32) {
+                    u.type_char(c)
+                }
+            }
+            WM_KEYUP | WM_SYSKEYUP | WM_INPUTLANGCHANGE => return Ok(Request::Pass),
+            WM_KEYDOWN | WM_SYSKEYDOWN => {
+                let Some(mods) = keys::modifiers() else {
                     return Ok(Request::Pass);
-                } else if !matches!(key, 0x20 | 0x46) {
+                };
+                let Some(key) = keys::key_name(key, msg.lParam.0) else {
                     return Ok(Request::Pass);
+                };
+                match u.key_down(
+                    Chord {
+                        key,
+                        mods,
+                        bar: false,
+                    },
+                    repeat,
+                ) {
+                    Route::Native => return Ok(Request::Pass),
+                    Route::Recover => shell::save(&u.a)?,
+                    Route::Handled => (),
+                    Route::Activate(a, delta) => {
+                        action = Some(a);
+                        step = delta
+                    }
                 }
             }
             _ => return Ok(Request::Pass),
@@ -653,7 +630,9 @@ impl Frontend {
             let result = self.activate(a, zone, keyboard, step, (w, p, t));
             if matches!(
                 a,
-                Action::Open
+                Action::Op(Op::LoadSub | Op::About)
+                    | Action::Edit(Edit::Import | Edit::Export)
+                    | Action::Open
                     | Action::Screenshot(_)
                     | Action::Folder
                     | Action::Color
