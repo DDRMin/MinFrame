@@ -1,5 +1,19 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Fullscreen controls and subtitle clearance · 2026-12-29
+
+[Fullscreen Auto](APPEARANCE.md#fullscreen-controls) now uses the actual transport bounds for hover. The bar hides immediately on pointer exit and playback resume outside the controls. Shortcuts temporarily reveal it. Pausing, menus, capture and keyboard focus keep controls available. The [subtitle adjustment](UI-ARCHITECTURE.md#fullscreen-subtitle-clearance) preserves the user's position.
+
+The locked x64 build passed formatting, workspace check, Clippy with warnings denied, 51 Rust tests, debug and release builds and PE and library verification. All 18 isolated desktop scenarios passed without capture after synchronizing the one-pixel hover test with position changes and allowing for timer delivery. A separate motion-off check verified cursor inactivity, direct clicks and menu dismissal. The 720p smoke reached EOF with zero reported renderer and decoder drops.
+
+At 2880 × 1800, 175% SDR, release captures of synthetic two-line SRT and ASS dialogue showed the lowest bright text pixels 104 and 149 pixels above the Wide bar respectively during hover, pause and shortcut feedback. Both returned to their original rows on exit, resume and timeout. The existing swap-chain output-query diagnostic remains. Other physical DPI settings, HDR, bitmap subtitles and explicitly positioned ASS graphics remain unverified.
+
+## Single-click menu switching · 2026-12-29
+
+The previous release consumed outside clicks when dismissing a popup. The same left press now reaches the exposed control or the configured video gesture. Clicking the active menu button closes it. A control revealed by a popup stays available through release even in Cinema mode.
+
+The x64 build gate passed with 49 Rust tests. All 17 isolated desktop scenarios passed without capture at 175% on SDR. The new test reproduced the lost clicks before the fix and verified Audio → Subtitles → Playlist, pause, active-button dismissal and video-click resume afterward. A separate motion-off run checked mute, volume, seeking, press cancellation and fullscreen double-click. The 720p smoke reached EOF with zero reported renderer or decoder drops. The existing swap-chain output-query diagnostic remains. Other physical DPI settings and HDR were not tested for this change.
+
 ## Local shortcuts and mouse controls · 2026-12-29
 
 [Keyboard shortcuts](SHORTCUTS.md) and [ADR 005](decisions/005-shortcuts.md) supersede historical input instructions below. Open Settings with F5, or the editor with Shift+F9. The 96 registered actions share the existing typed UI dispatcher. F9 restores controls. Explicit old assignments migrate. Windowed Escape no longer quits, and reconstruction is reserved for diagnostics.

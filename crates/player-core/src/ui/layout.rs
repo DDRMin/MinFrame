@@ -56,19 +56,30 @@ impl Ui {
         measure: &mut dyn FnMut(&str, f32) -> Option<f32>,
     ) {
         self.frame.panels.clear();
+        self.transport_area = Rect::default();
         if !w.is_finite() || !h.is_finite() || w < 200. || h < 145. {
             return;
         }
         let dashboard = self.appearance_open() && w >= 1060. && h >= 458.;
         if !dashboard {
-            if !self.playing() {
+            if self.playing() {
+                let liquid = self.liquid_bounds(w, h);
+                self.transport_area = liquid.map_or_else(|| self.transport_bounds(w, h), |v| v.0);
+                if self.controls() {
+                    let bar = match liquid {
+                        Some((bounds, roomy)) => self.liquid_bar(bounds, roomy),
+                        None => self.transport(self.transport_area),
+                    };
+                    self.frame.panels.push(bar);
+                    if self.fullscreen
+                        && self.popup.is_none()
+                        && self.transport_area.contains(self.pointer)
+                    {
+                        self.hover = self.frame.hit(self.pointer);
+                    }
+                }
+            } else {
                 self.frame.panels.push(self.home(w, h))
-            }
-            if self.controls() {
-                self.frame.panels.push(
-                    self.liquid_bar(w, h)
-                        .unwrap_or_else(|| self.transport(w, h)),
-                )
             }
         }
         if !self.fullscreen
@@ -223,12 +234,10 @@ impl Ui {
         );
         p
     }
-    fn transport(&self, w: f32, h: f32) -> Panel {
-        use Button::*;
+    fn transport_bounds(&self, w: f32, h: f32) -> Rect {
         let a = &self.a;
         let mode = a.get(Key::Layout);
         let size = a.number(Key::Size);
-        let gap = a.number(Key::Gap);
         let width = if mode == 1 {
             w
         } else {
@@ -244,7 +253,14 @@ impl Ui {
         } else {
             a.number(Key::Bottom).min((h - ph - 36.).max(0.))
         };
-        let r = Rect::new((w - width) / 2., h - bottom - ph, width, ph);
+        Rect::new((w - width) / 2., h - bottom - ph, width, ph)
+    }
+    fn transport(&self, r: Rect) -> Panel {
+        use Button::*;
+        let a = &self.a;
+        let mode = a.get(Key::Layout);
+        let size = a.number(Key::Size);
+        let gap = a.number(Key::Gap);
         let mut p = panel(
             Kind::Transport,
             r,
@@ -252,7 +268,7 @@ impl Ui {
             self.policy.material(a, false),
         );
         let x = r.x + 17.;
-        let inner = width - 34.;
+        let inner = r.w - 34.;
         let d = &self.details;
         let frac = self.preview.unwrap_or_else(|| {
             if d.duration > 0. {
@@ -302,7 +318,7 @@ impl Ui {
             ),
             (d.duration > 0.).then_some(Action::Seek),
         );
-        let y = r.y + ph - size - 12.;
+        let y = r.y + r.h - size - 12.;
         let bw = |b| {
             if b == Volume {
                 72.

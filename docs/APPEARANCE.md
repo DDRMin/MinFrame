@@ -8,6 +8,12 @@ The full Appearance page uses keyboard-accessible cards, switches, discrete slid
 
 Changes apply immediately. The file is `%LOCALAPPDATA%\MinFrame\appearance.toml`. The playback profile remains separate. Save a named preset under the Presets directory. Select a saved name to apply, rename or confirm deletion. Export and Import use local TOML files. Import applies the appearance. Use Save to keep a named copy. Placement is a separate normal rectangle in placement.txt, clamped to an available monitor when restored. Diagnostic and test launches skip placement.
 
+## Fullscreen controls
+
+With Controls set to Auto, entering fullscreen during playback hides the bar. Move the pointer over the bar's usual area to show it. Leaving that area hides it immediately. Pausing keeps the bar visible. Resuming clears it unless you are hovering, dragging, using a menu or keeping keyboard focus on the controls. Playback shortcuts such as M and the arrow keys show it for the configured hide delay. F9 restores Auto and focuses the controls.
+
+While the fullscreen bar is visible, MinFrame raises bottom-aligned dialogue to clear it. The original position returns when the bar hides or you leave fullscreen. Alt+Up, Alt+Down and Alt+Home adjust the underlying position. Hardcoded subtitles are part of the picture. Explicitly positioned ASS artwork may also stay in place.
+
 ## Version 1
 
 ```toml

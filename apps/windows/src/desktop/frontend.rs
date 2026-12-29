@@ -11,6 +11,7 @@ const CLOCK: usize = 11;
 const HIDE: usize = 12;
 const EXIT: usize = 13;
 const CLICK: usize = 14;
+const CURSOR: usize = 16;
 const LEAVE: u32 = 0x2a3;
 const NC_LEAVE: u32 = 0x2a2;
 
@@ -37,6 +38,7 @@ pub(super) struct Frontend {
     clock: Tick,
     taskbar: taskbar::Taskbar,
     hide: bool,
+    cursor_active: bool,
     diagnostics: bool,
     failed: bool,
     slow: bool,
@@ -65,6 +67,7 @@ impl Frontend {
             clock: Tick::Off,
             taskbar: taskbar::Taskbar::default(),
             hide: false,
+            cursor_active: false,
             diagnostics,
             failed: false,
             slow: false,
@@ -144,14 +147,17 @@ impl Frontend {
             let _ = KillTimer(Some(w.hwnd), id);
         }
     }
-    fn wake(&mut self, w: &Window) {
+    fn wake(&mut self, w: &Window, shortcut: bool) {
         self.ui.show();
+        if self.ui.fullscreen && shortcut && self.ui.a.get(Key::Visibility) == 0 {
+            self.ui.visible = true;
+        }
         if self.hide {
             Self::cancel(w, HIDE);
             self.hide = false
         }
     }
-    pub fn paint(&mut self, w: &Window, session: &Session) -> Result<()> {
+    pub fn paint(&mut self, w: &Window, session: &mut Session) -> Result<()> {
         let size = w.size()?;
         // SAFETY: synchronous DPI query on owned window.
         let dpi = unsafe { GetDpiForWindow(w.hwnd) };
@@ -182,7 +188,22 @@ impl Frontend {
         } else {
             drawing::layout(u, width, height)
         }
-        w.chrome(u, s)?;
+        // One request per change, including a fresh session after device recovery.
+        // A rejected position must not interrupt playback or retry on every progress tick.
+        let position = u.subtitle_position(height);
+        if !minimized && session.requested_sub_pos != position {
+            session.requested_sub_pos = position;
+            if let Err(e) = session.player.set_subtitle_position(position) {
+                eprintln!("event=subtitle_position_failed percent={position} error={e:?}");
+            } else if self.diagnostics {
+                eprintln!("event=subtitle_position percent={position}");
+            }
+        }
+        if self.cursor_active && (!u.fullscreen || u.controls() || minimized) {
+            Self::cancel(w, CURSOR);
+            self.cursor_active = false;
+        }
+        w.chrome(u, s, self.cursor_active)?;
         w.access.update(w.hwnd, u, s);
         self.taskbar.update(w.hwnd, u, dpi, self.diagnostics);
         let tick = if !minimized && u.stage == Stage::Playing && u.controls() && !u.dashboard() {
@@ -347,6 +368,11 @@ impl Frontend {
             window::LOST => {
                 Self::cancel(w, CLICK);
                 self.click = None;
+                if u.fullscreen {
+                    u.pointer = (-1., -1.);
+                    u.hover = None;
+                    u.visible = false;
+                }
                 if matches!(menu, Menu::Record(..)) {
                     u.editor.captured = None;
                     u.focus = Some(Action::Edit(Edit::Capture))
@@ -405,6 +431,12 @@ impl Frontend {
                 u.details.buffered = p.cache_end();
             }
             WM_TIMER if key == EXIT => Self::cancel(w, EXIT),
+            WM_TIMER if key == CURSOR => {
+                Self::cancel(w, CURSOR);
+                self.cursor_active = false;
+                w.chrome(u, s, false)?;
+                return Ok(Request::Pass);
+            }
             WM_TIMER if key == HIDE => {
                 Self::cancel(w, HIDE);
                 self.hide = false;
@@ -422,10 +454,12 @@ impl Frontend {
             WM_DROPFILES => return Ok(Request::Open(shell::dropped(HDROP(key as *mut _))?)),
             WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONUP
             | WM_MBUTTONUP | WM_XBUTTONUP => {
-                let down = msg.message == WM_LBUTTONDOWN;
-                let hit = u.frame.hit(point);
+                let down = matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK);
+                let mut hit = u.frame.hit(point);
+                let crossed = u.crosses_transport(point);
                 let moved = (point.0 - u.pointer.0).abs() + (point.1 - u.pointer.1).abs();
                 if msg.message == WM_MOUSEMOVE
+                    && !crossed
                     && moved < 2.
                     && u.pressed.is_none()
                     && hit == u.hover
@@ -445,12 +479,23 @@ impl Frontend {
                     }
                 }
                 u.pointer = point;
+                if crossed {
+                    // Hover takes over from a timed shortcut reveal until the pointer leaves.
+                    u.visible = false;
+                    // A press can arrive before the first move (e.g. coalesced mouse input).
+                    if down && u.frame.panels.is_empty() && u.controls() {
+                        let (width, height) = w.size()?;
+                        drawing::layout(u, width as f32 / s, height as f32 / s);
+                        hit = u.frame.hit(point);
+                    }
+                }
                 let popup = u.frame.panels.iter().find(|p| p.kind == Kind::Popup);
-                if !u.dashboard()
+                if msg.message != WM_MOUSEMOVE
+                    && !u.dashboard()
                     && popup.is_some_and(|p| !p.bounds.contains(point))
                     && !u.pressed.is_some_and(Action::slider)
                 {
-                    if down || msg.message == WM_RBUTTONUP || msg.message == WM_LBUTTONUP {
+                    if down || matches!(msg.message, WM_RBUTTONUP | WM_LBUTTONUP) {
                         u.dismiss();
                         if u.pressed.take().is_some() {
                             // SAFETY: only end a press captured by our own window.
@@ -459,22 +504,39 @@ impl Frontend {
                                     let _ = ReleaseCapture();
                                 }
                             }
+                            return Ok(Request::None);
                         }
                     }
-                    return Ok(Request::None);
+                    // A fresh press belongs to the exposed control or video. Clicking
+                    // the current menu's trigger only closes it.
+                    if !down || hit.and_then(Action::menu) == Some(menu) {
+                        return Ok(Request::None);
+                    }
                 }
                 let same_hit = hit == u.hover;
                 u.hover = hit;
-                let h = w.size()?.1 as f32 / s;
-                let activate = point.1 > h - 105.
-                    || u.a.get(Key::Region) == 0
-                    || u.a.get(Key::Region) == 2 && point.1 < 50.;
                 if msg.message == WM_MOUSEMOVE {
                     if let Some(a) = u.pressed.filter(|a| a.slider()) {
                         self.slider(a, point.0, p, t, false)?
-                    } else if activate && moved >= 2. {
+                    } else if u.fullscreen {
+                        // Let the user aim for the bar without rebuilding it on video motion.
+                        if u.playing() && !u.controls() && u.a.on(Key::Cursor) {
+                            w.timer(CURSOR, (u.a.number(Key::Timeout) * 1000.) as u32)?;
+                            if !self.cursor_active {
+                                self.cursor_active = true;
+                                w.chrome(u, s, true)?;
+                            }
+                        }
+                        if !crossed && same_hit && hit != Some(Action::Seek) {
+                            return Ok(Request::Pass);
+                        }
+                    } else if moved >= 2.
+                        && (u.a.get(Key::Region) == 0
+                            || point.1 > w.size()?.1 as f32 / s - 105.
+                            || u.a.get(Key::Region) == 2 && point.1 < 50.)
+                    {
                         let was = u.visible;
-                        self.wake(w);
+                        self.wake(w, false);
                         if same_hit && was == self.ui.visible && hit != Some(Action::Seek) {
                             if self.ui.playing() && self.ui.visible && !self.ui.pinned() {
                                 w.timer(HIDE, (self.ui.a.number(Key::Timeout) * 1000.) as u32)?;
@@ -502,7 +564,7 @@ impl Frontend {
                 {
                     Self::cancel(w, CLICK);
                     action = keys::mouse(msg, false).and_then(|c| u.route_input(c, false));
-                } else if down || msg.message == WM_LBUTTONDBLCLK {
+                } else if down {
                     u.focus = None;
                     u.pressed = hit;
                     if let Some(a) = hit {
@@ -553,6 +615,9 @@ impl Frontend {
             }
             NC_LEAVE if u.hover == Some(Action::Maximize) => u.hover = None,
             LEAVE => {
+                if u.fullscreen {
+                    u.visible = false;
+                }
                 u.pointer = (-1., -1.);
                 u.hover = None
             }
@@ -645,11 +710,12 @@ impl Frontend {
                 notify(w.hwnd.0 as usize)
             }
             let result = result?;
+            // Entering fullscreen and resuming playback should immediately clear the picture.
+            self.wake(w, keyboard && a != Action::Button(Button::Play));
             if self.diagnostics {
                 eprintln!("event=action id={a:?}");
                 self.report()
             }
-            self.wake(w);
             return Ok(result);
         }
         Ok(Request::None)

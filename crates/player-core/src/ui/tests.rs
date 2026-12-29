@@ -143,7 +143,88 @@ fn hiding_deactivates_glass_and_drag_keeps_controls() {
     u.a.set(Key::Visibility, 3);
     u.layout(1024., 512.);
     assert!(!u.controls());
+    u.open(Menu::Audio, Rect::default(), false);
+    u.layout(1024., 512.);
+    let play = Action::Button(Button::Play);
+    let r = u.frame.node(play).unwrap().rect;
+    let point = (r.x + r.w / 2., r.y + r.h / 2.);
+    u.dismiss();
+    u.pressed = u.frame.hit(point);
+    u.layout(1024., 512.);
+    assert_eq!(u.frame.hit(point), Some(play));
+    u.pressed = None;
+    u.layout(1024., 512.);
+    assert!(!u.controls());
 }
+#[test]
+fn fullscreen_hover_matches_the_rendered_transport() {
+    for layout in 0..Key::Layout.items().len() {
+        let mut u = player();
+        u.a = Appearance::fresh();
+        u.a.set(Key::Layout, layout);
+        u.a.set(Key::Paused, 0);
+        u.set_fullscreen(true);
+        for (width, height) in [(1920., 1080.), (620., 340.), (300., 220.)] {
+            u.pointer = (-1., -1.);
+            u.layout(width, height);
+            assert!(u.frame.panels.is_empty());
+            u.stage = Stage::Paused;
+            u.layout(width, height);
+            let r = u.frame.panels[0].bounds;
+            u.stage = Stage::Playing;
+            u.layout(width, height);
+            assert!(u.frame.panels.is_empty());
+            u.pointer = (width / 2., r.y - 0.1);
+            let inside = (width / 2., r.y);
+            assert!(u.crosses_transport(inside));
+            u.pointer = inside;
+            u.layout(width, height);
+            assert_eq!(u.frame.panels[0].bounds, r);
+            u.pointer = (r.x + r.w, r.y);
+            assert!(!u.controls());
+            u.pressed = Some(Action::Seek);
+            assert!(u.controls());
+            u.pressed = None;
+            u.open(Menu::Audio, r, false);
+            assert!(u.controls());
+            u.dismiss();
+            assert!(!u.controls());
+        }
+        u.set_fullscreen(false);
+        assert!(u.controls());
+    }
+}
+
+#[test]
+fn fullscreen_subtitles_restore_manual_position_without_drift() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.set_fullscreen(true);
+    u.adjust_subtitle_position(-3);
+    for h in [720., 1080., 720.] {
+        u.stage = Stage::Paused;
+        u.layout(1280., h);
+        let bar = u.frame.panels[0].bounds;
+        let limit = u.subtitle_position(h);
+        assert!(f32::from(limit) * h / 100. <= bar.y - 10.);
+        u.adjust_subtitle_position(-1);
+        assert_eq!(u.subtitle_position(h), limit);
+        u.stage = Stage::Playing;
+        u.layout(1280., h);
+        assert_eq!(u.subtitle_position(h), 96);
+        u.adjust_subtitle_position(1);
+    }
+    u.stage = Stage::Paused;
+    u.layout(1280., 720.);
+    u.adjust_subtitle_position(-50);
+    assert_eq!(u.subtitle_position(720.), 47);
+    u.adjust_subtitle_position(0);
+    assert!(u.subtitle_position(720.) < 100);
+    u.set_fullscreen(false);
+    u.layout(1280., 720.);
+    assert_eq!(u.subtitle_position(720.), 100);
+}
+
 #[test]
 fn caption_tracks_native_state_and_resets_to_first_run_choices() {
     let mut u = player();

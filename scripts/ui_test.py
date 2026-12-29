@@ -138,6 +138,91 @@ def check_taskbar():
         time.sleep(.45)
         assert progress()[-1][0]=="Playing"
 
+def check_popup_clicks():
+    with launch("popup-clicks","avc","layout=4\nvisibility=1") as (log,key,post,size,shot):
+        scale=ui.GetDpiForWindow(key.hwnd)/96
+        size(round(660*scale),round(380*scale))
+        client=w.RECT()
+        if not ui.GetClientRect(key.hwnd,c.byref(client)):raise c.WinError()
+        # Wide layout, measured from the right edge of the client in logical units.
+        row=client.bottom-round(52*scale)
+        def button(inset):
+            return (row<<16)|(client.right-round(inset*scale))
+        audio,subtitles,playlist=map(button,(173,213,133))
+        play=(row<<16)|(client.right//2)
+        video=(round(72*scale)<<16)|round(72*scale)
+        def click(point):
+            post(0x201,1,point)
+            post(0x202,0,point)
+
+        click(audio)
+        click(subtitles)
+        click(playlist)
+        click(play)
+        wait_for(key.proc,log,"event=ui stage=Paused")
+        click(audio)
+        click(audio)  # The active trigger closes its own menu.
+        click(subtitles)
+        click(video)
+        time.sleep(ui.GetDoubleClickTime()/1000+.2)
+        events=log.read_text(encoding="utf8")
+        assert re.findall(r"event=action id=Button\((\w+)\)",events)==[
+            "Audio","Subtitles","Playlist","Play","Audio","Subtitles","Play"]
+        assert "stage=Playing" in events.split("event=action")[-1]
+
+def check_fullscreen_controls():
+    choices="layout=4\nmaterial=1\nchrome=1\ntimeout=0"
+    with launch("fullscreen-controls","avc",choices) as (log,key,post,size,shot):
+        def check(visible,stage="Playing"):
+            offset=log.stat().st_size
+            post(0x800c)
+            for _ in range(40):
+                time.sleep(.025)
+                events=log.read_bytes()[offset:].decode("utf8",errors="replace")
+                if "event=sample " in events and "event=ui " in events:break
+            reports=[line for line in events.splitlines() if line.startswith("event=ui ")]
+            assert reports and f"stage={stage}" in reports[-1],events
+            assert ("effective=Some(" in reports[-1])==visible,reports[-1]
+
+        key(13)
+        wait_for(key.proc,log,"event=action id=Button(Fullscreen)")
+        time.sleep(.5)
+        client=w.RECT()
+        if not ui.GetClientRect(key.hwnd,c.byref(client)):raise c.WinError()
+        scale=ui.GetDpiForWindow(key.hwnd)/96
+        def move(y):
+            post(0x200,0,(y<<16)|(client.right//2))
+
+        move(client.bottom//2)
+        check(False)
+        # Cross the top edge of the Wide bar by one physical pixel.
+        top=client.bottom-int(134*scale)
+        move(top-1)
+        check(False)
+        # Queue the pair together. A real mouse move can arrive between separate probes.
+        move(top)
+        move(top-1)
+        check(False)
+        wait_for(key.proc,log,"event=subtitle_position percent=100")
+        key(32)
+        check(True,"Paused")
+        key(32)
+        check(False)
+        key(ord("M"))
+        check(True)
+        move(client.bottom//2)
+        # Wait for the one-second reveal to expire even on a busy desktop.
+        for _ in range(40):
+            time.sleep(.05)
+            if log.read_text(encoding="utf8").count("event=subtitle_position percent=100")>=3:
+                break
+        check(False)
+        events=log.read_text(encoding="utf8")
+        positions=list(map(int,re.findall(r"event=subtitle_position percent=(\d+)",events)))
+        assert positions and positions[0]<100 and positions==[positions[0],100]*3,positions
+        key(13)
+        check(True)
+
 def main():
     prefs.parent.mkdir(parents=True,exist_ok=True)
     with launch("corrupt",choices="theme=987") as (log,key,post,size,shot):
@@ -164,6 +249,8 @@ def main():
         assert "theme=Light" in log.read_text(encoding="utf8")
     check_series()
     check_taskbar()
+    check_popup_clicks()
+    check_fullscreen_controls()
     with launch("transport","avc","visibility=1") as (log,key,post,size,shot):
         shot("frosted")
         # Pause at the centered transport button and drag the seekbar to halfway.

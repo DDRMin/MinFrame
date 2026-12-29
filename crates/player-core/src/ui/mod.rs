@@ -224,6 +224,7 @@ pub struct Ui {
     pub volume: u8,
     pub muted: bool,
     pub speed: u16,
+    subtitle_position: u8,
     pub fullscreen: bool,
     pub maximized: bool,
     pub top: bool,
@@ -237,6 +238,8 @@ pub struct Ui {
     pub hover: Option<Action>,
     pub pressed: Option<Action>,
     pub pointer: (f32, f32),
+    // Retain only the geometry while hidden, never interactive nodes.
+    transport_area: Rect,
     pub preview: Option<f32>,
     pub popup: Option<Popup>,
     pub frame: Frame,
@@ -254,6 +257,7 @@ impl Ui {
             volume: 100,
             muted: false,
             speed: 100,
+            subtitle_position: 100,
             fullscreen: false,
             maximized: false,
             top: false,
@@ -267,6 +271,7 @@ impl Ui {
             hover: None,
             pressed: None,
             pointer: (-1., -1.),
+            transport_area: Rect::default(),
             preview: None,
             popup: None,
             frame: Frame::default(),
@@ -276,19 +281,64 @@ impl Ui {
         matches!(self.stage, Stage::Playing | Stage::Paused)
     }
     pub fn show(&mut self) {
-        self.visible = self.a.get(Key::Visibility) < 2
+        self.visible = !self.fullscreen && self.a.get(Key::Visibility) < 2
+    }
+    /// A mode change invalidates window-relative pointer coordinates and any timed reveal.
+    pub fn set_fullscreen(&mut self, full: bool) {
+        self.fullscreen = full;
+        self.pointer = (-1., -1.);
+        self.hover = None;
+        self.focus = None;
+        self.show();
+    }
+    /// Detect even a one-pixel crossing into the hidden bar, including its padding.
+    pub fn crosses_transport(&self, point: (f32, f32)) -> bool {
+        self.fullscreen
+            && self.transport_area.contains(point) != self.transport_area.contains(self.pointer)
+    }
+    /// Adjust the user's baseline, never the temporary fullscreen position. Zero resets it.
+    pub fn adjust_subtitle_position(&mut self, delta: i32) {
+        self.subtitle_position = if delta == 0 {
+            100
+        } else {
+            i32::from(self.subtitle_position)
+                .saturating_add(delta)
+                .clamp(0, 150) as u8
+        };
+    }
+    /// Bound bottom-aligned subtitles by the displayed transport, in percent of viewport height.
+    pub fn subtitle_position(&self, height: f32) -> u8 {
+        if self.fullscreen
+            && height > 0.
+            && let Some(bar) = self.frame.panels.iter().find(|p| p.kind == Kind::Transport)
+        {
+            // Leave room for outlines and shadows. Round toward the top of the screen.
+            let limit = ((bar.bounds.y - 10.) * 100. / height)
+                .floor()
+                .clamp(0., 100.);
+            self.subtitle_position.min(limit as u8)
+        } else {
+            self.subtitle_position
+        }
     }
     pub fn pinned(&self) -> bool {
+        let hovering = if self.fullscreen {
+            self.transport_area.contains(self.pointer)
+        } else {
+            self.frame.contains(self.pointer)
+        };
         self.popup.is_some()
             || self.pressed.is_some()
             || self.focus.is_some()
-            || self.frame.contains(self.pointer)
+            || hovering
             || self.a.get(Key::Visibility) == 1
-            || (self.stage == Stage::Paused && self.a.on(Key::Paused))
+            || (self.stage == Stage::Paused && (self.fullscreen || self.a.on(Key::Paused)))
     }
     pub fn controls(&self) -> bool {
         self.playing()
             && (self.popup.is_some()
+                // A popup can expose hidden controls. Keep the target until release.
+                || self.pressed.is_some()
                 || self.focus.is_some()
                 || match self.a.get(Key::Visibility) {
                     1 => true,

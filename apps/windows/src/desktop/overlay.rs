@@ -401,6 +401,7 @@ impl Overlay {
         for mut l in remaining {
             let ms = u.policy.duration(&u.a, 140);
             if ms > 0
+                && !(u.fullscreen && matches!(l.panel.kind, Kind::Transport | Kind::Tip))
                 && matches!(l.panel.kind, Kind::Transport | Kind::Popup | Kind::Tip)
                 && (u.playing() || l.panel.kind == Kind::Popup)
                 && (!u.policy.no_blur

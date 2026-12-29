@@ -179,12 +179,12 @@ impl Window {
             }
         }
     }
-    pub fn chrome(&self, u: &player_core::ui::Ui, scale: f32) -> Result<()> {
+    pub fn chrome(&self, u: &player_core::ui::Ui, scale: f32, moving: bool) -> Result<()> {
         use player_core::ui::*;
         let custom = u.a.on(Key::Chrome) && !u.fullscreen;
         let title = u.frame.panels.iter().any(|p| p.kind == Kind::Title)
             && (u.popup.is_none() || u.dashboard());
-        let hide = u.playing() && !u.controls() && u.a.on(Key::Cursor);
+        let hide = u.playing() && !moving && !u.controls() && u.a.on(Key::Cursor);
         // Store scalar hit-test flags only. No UI references escape across nested dispatch.
         let dark = Palette::new(&u.a, u.policy).bg < 0x808080;
         let flags = (custom as isize)

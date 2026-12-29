@@ -42,6 +42,7 @@ struct Session {
     view: Composition,
     player: Player,
     output: Output,
+    requested_sub_pos: u8,
 }
 impl Session {
     fn create(
@@ -59,6 +60,7 @@ impl Session {
             view,
             player,
             output,
+            requested_sub_pos: 100,
         })
     }
     fn new(
@@ -160,7 +162,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 Stage::Ended
             };
         }
-        front.paint(&window, &session)?;
+        front.paint(&window, &mut session)?;
         if options.diagnostics {
             front.report()
         }
@@ -241,12 +243,12 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 }
                 Request::Toggle => {
                     window.toggle(&mut fullscreen)?;
-                    front.ui.fullscreen = fullscreen.is_some();
-                    front.paint(&window, &session)?;
+                    front.ui.set_fullscreen(fullscreen.is_some());
+                    front.paint(&window, &mut session)?;
                     continue;
                 }
                 Request::None => {
-                    front.paint(&window, &session)?;
+                    front.paint(&window, &mut session)?;
                     if options.diagnostics
                         && matches!(msg.message, WM_KEYDOWN | WM_RBUTTONUP | WM_LBUTTONUP)
                     {
@@ -472,7 +474,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 }
             }
             if dirty && !rebuild {
-                front.paint(&window, &session)?;
+                front.paint(&window, &mut session)?;
                 if options.diagnostics && msg.message == WAKE && !waiting {
                     front.report()
                 }
@@ -481,7 +483,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 front.reset_view();
                 drop(session);
                 session = Session::new(&window, &settings, output, &profile)?;
-                front.paint(&window, &session)?;
+                front.paint(&window, &mut session)?;
             } else if rebuild && !waiting {
                 if transport.reset {
                     return Err("presentation failed again after session recovery".into());
@@ -503,7 +505,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                 session.player.mute(front.ui.muted)?;
                 session.player.repeat_section(front.ui.section.active())?;
                 session.player.open(&files[index])?;
-                front.paint(&window, &session)?;
+                front.paint(&window, &mut session)?;
             }
         }
     }

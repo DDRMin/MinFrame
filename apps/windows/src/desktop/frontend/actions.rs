@@ -319,7 +319,7 @@ impl Frontend {
             }
             Op::Visibility => p.toggle_subtitles()?,
             Op::Delay(sub, n) => p.delay(sub, n * i32::from(steps[if sub { 6 } else { 7 }]))?,
-            Op::Position(n) => p.subtitle_position(n * i32::from(steps[8]))?,
+            Op::Position(n) => u.adjust_subtitle_position(n * i32::from(steps[8])),
             Op::Font(n) => p.subtitle_scale(n * i32::from(steps[9]))?,
             Op::Size(n) if !u.fullscreen => {
                 let v = &u.details.video;

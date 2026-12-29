@@ -549,19 +549,12 @@ impl Player {
             &(ms as f64 / 1000.).to_string(),
         ])
     }
-    pub fn subtitle_position(&mut self, delta: i32) -> Result<(), String> {
-        if delta == 0 {
-            return self.command(&["set", "sub-pos", "100"]);
+    /// Absolute vertical subtitle position, in mpv's 0–150 percent range.
+    pub fn set_subtitle_position(&mut self, percent: u8) -> Result<(), String> {
+        if percent > 150 {
+            return Err("Invalid subtitle position".into());
         }
-        let current = self
-            .property(c"sub-pos")
-            .and_then(|s| s.parse::<f64>().ok())
-            .ok_or("Subtitle position unavailable")?;
-        self.command(&[
-            "set",
-            "sub-pos",
-            &(current + delta as f64).clamp(0., 150.).to_string(),
-        ])
+        self.command(&["set", "sub-pos", &percent.to_string()])
     }
     pub fn subtitle_scale(&mut self, delta: i32) -> Result<(), String> {
         let current = self

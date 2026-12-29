@@ -3,8 +3,7 @@ use super::layout::icon;
 use super::*;
 
 impl Ui {
-    pub(super) fn liquid_bar(&self, w: f32, h: f32) -> Option<Panel> {
-        use Button::*;
+    pub(super) fn liquid_bounds(&self, w: f32, h: f32) -> Option<(Rect, bool)> {
         let a = &self.a;
         let wide = a.wide();
         if (!wide && (!a.liquid() || a.get(Key::Layout) != 0 || !a.hidden.is_empty()))
@@ -29,6 +28,16 @@ impl Ui {
         let ph = button + if roomy { 98. } else { 82. };
         let bottom = a.number(Key::Bottom).min((h - ph - 38.).max(0.));
         let r = Rect::new((w - width) / 2., h - ph - bottom, width, ph);
+        Some((r, roomy))
+    }
+    pub(super) fn liquid_bar(&self, r: Rect, roomy: bool) -> Panel {
+        use Button::*;
+        let a = &self.a;
+        let wide = a.wide();
+        let width = r.w;
+        let button = a.number(Key::Size);
+        let gap = a.number(Key::Gap);
+        let step = button + gap + 3.;
         let mut p = Panel {
             bounds: r,
             kind: Kind::Transport,
@@ -203,7 +212,7 @@ impl Ui {
             (d.duration > 0.).then_some(Action::Seek),
         );
         let row = r.y + r.h - button / 2. - if roomy { 20. } else { 17. };
-        let center = w / 2.;
+        let center = r.x + width / 2.;
         let mid = button
             + if wide {
                 2.
@@ -287,7 +296,7 @@ impl Ui {
                     add(b, x, button);
                 }
             }
-            return Some(p);
+            return p;
         }
         let margin = if roomy { width * 0.212 } else { width * 0.24 };
         let split = center - margin;
@@ -352,7 +361,7 @@ impl Ui {
                 true,
             )
         }
-        Some(p)
+        p
     }
     pub(super) fn media_picker(
         &mut self,
