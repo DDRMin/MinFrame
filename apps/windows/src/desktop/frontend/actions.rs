@@ -11,20 +11,7 @@ impl Frontend {
         let u = &mut self.ui;
         let h = w.hwnd;
         let menu = pop_menu(u);
-        let link = match action {
-            Action::Menu(m) => Some(m),
-            Action::Button(b) => match b {
-                Button::Settings => Some(Menu::Category(Page::Appearance)),
-                Button::More => Some(Menu::More),
-                Button::Audio => Some(Menu::Audio),
-                Button::Subtitles => Some(Menu::Subtitles),
-                Button::Speed => Some(Menu::Speed),
-                Button::Playlist => Some(Menu::Playlist),
-                _ => None,
-            },
-            _ => None,
-        };
-        if let Some(m) = link {
+        if let Some(m) = action.menu() {
             if m == Menu::Output {
                 u.details.devices = p.outputs()
             }
@@ -123,6 +110,10 @@ impl Frontend {
                         let pause = t.state != State::Paused;
                         p.send(Command::Pause(pause))?;
                         t.state.paused(pause);
+                        // A hidden transport may last have sampled a full percentage point ago.
+                        if pause && let Some(position) = p.position() {
+                            u.details.position = position;
+                        }
                         u.stage = if pause { Stage::Paused } else { Stage::Playing };
                     }
                     Action::Button(b @ (Button::Back | Button::Forward)) => p.seek_interactive(

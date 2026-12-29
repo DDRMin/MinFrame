@@ -12,9 +12,16 @@ const CLICK: usize = 14;
 const LEAVE: u32 = 0x2a3;
 const NC_LEAVE: u32 = 0x2a2;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tick {
+    Off,
+    Controls,
+    Taskbar(u32),
+}
+
 pub(super) enum Request {
     None,
-    Open(Vec<Media>),
+    Open(Playlist),
     Select(usize),
     Stop,
     Quit,
@@ -25,7 +32,8 @@ pub(super) struct Frontend {
     pub ui: Ui,
     pub overlay: Overlay,
     scale: f32,
-    clock: bool,
+    clock: Tick,
+    taskbar: taskbar::Taskbar,
     hide: bool,
     diagnostics: bool,
     failed: bool,
@@ -46,7 +54,8 @@ impl Frontend {
             ui,
             overlay: Overlay::default(),
             scale: 1.,
-            clock: false,
+            clock: Tick::Off,
+            taskbar: taskbar::Taskbar::default(),
             hide: false,
             diagnostics,
             failed: false,
@@ -105,6 +114,11 @@ impl Frontend {
     }
     pub fn suppress(&mut self, w: &Window) {
         Self::cancel(w, SLOW);
+        Self::cancel(w, CLOCK);
+        self.clock = Tick::Off;
+        // SAFETY: current window is still owned by the UI thread.
+        let dpi = unsafe { GetDpiForWindow(w.hwnd) };
+        self.taskbar.update(w.hwnd, &self.ui, dpi, self.diagnostics);
         self.slow = false;
         self.ui.hover = None;
         self.ui.focus = None;
@@ -155,16 +169,23 @@ impl Frontend {
         if minimized || u.stage == Stage::Loading && !self.slow {
             u.frame.panels.clear()
         } else {
-            u.layout(width, height)
+            drawing::layout(u, width, height)
         }
         w.chrome(u, s)?;
         w.access.update(w.hwnd, u, s);
-        let tick = !minimized && u.stage == Stage::Playing && u.controls() && !u.dashboard();
+        self.taskbar.update(w.hwnd, u, dpi, self.diagnostics);
+        let tick = if !minimized && u.stage == Stage::Playing && u.controls() && !u.dashboard() {
+            Tick::Controls
+        } else {
+            self.taskbar
+                .hidden_interval(u)
+                .map_or(Tick::Off, Tick::Taskbar)
+        };
         if tick != self.clock {
-            if tick {
-                w.timer(CLOCK, 200)?
-            } else {
-                Self::cancel(w, CLOCK)
+            match tick {
+                Tick::Controls => w.timer(CLOCK, 200)?,
+                Tick::Taskbar(ms) => w.timer(CLOCK, ms)?,
+                Tick::Off => Self::cancel(w, CLOCK),
             }
             self.clock = tick;
         }
@@ -185,7 +206,7 @@ impl Frontend {
                 self.overlay = Overlay::default();
                 self.failed = true;
                 u.policy.no_blur = true;
-                u.layout(width, height);
+                drawing::layout(u, width, height);
                 self.overlay.render(&session.view, u, s)?
             }
         };
@@ -302,6 +323,7 @@ impl Frontend {
         );
         let u = &mut self.ui;
         match msg.message {
+            window::TASKBAR => self.taskbar.connect(),
             access::INVOKE | access::RANGE | access::FOCUS => {
                 if let Some(a) = w.access.action(key) {
                     if msg.message == access::FOCUS {
@@ -323,12 +345,23 @@ impl Frontend {
                 self.slow = true
             }
             WM_TIMER if key == CLOCK => {
-                if self.clock {
-                    if let Some(v) = p.position() {
-                        u.details.position = v
-                    }
-                    u.details.buffered = p.cache_end();
+                if self.clock == Tick::Off {
+                    return Ok(Request::Pass);
                 }
+                if let Some(v) = p.position() {
+                    u.details.position = v
+                }
+                if matches!(self.clock, Tick::Taskbar(_)) {
+                    // SAFETY: query DPI for the live, owned window only.
+                    let dpi = unsafe { GetDpiForWindow(w.hwnd) };
+                    self.taskbar.update(w.hwnd, u, dpi, self.diagnostics);
+                    if self.taskbar.hidden_interval(u).is_none() {
+                        Self::cancel(w, CLOCK);
+                        self.clock = Tick::Off;
+                    }
+                    return Ok(Request::Pass);
+                }
+                u.details.buffered = p.cache_end();
             }
             WM_TIMER if key == EXIT => Self::cancel(w, EXIT),
             WM_TIMER if key == HIDE => {
@@ -541,24 +574,7 @@ impl Frontend {
                     }
                     let reverse = if key == 9 { shift } else { key == 38 };
                     if u.frame.panels.is_empty() {
-                        u.layout(w.size()?.0 as f32 / s, w.size()?.1 as f32 / s)
-                    }
-                    if let Some(pop) = u.popup.as_ref() {
-                        let entries = u.frame.focusables().count().saturating_sub(1);
-                        let total = u.menu_rows(pop.menu).1.len();
-                        let i = u.frame.focusables().position(|n| n.action == u.focus);
-                        if !reverse && i == Some(entries) && pop.scroll + entries < total {
-                            let next = u.menu_rows(pop.menu).1[pop.scroll + entries].2;
-                            u.scroll(1);
-                            u.focus = next;
-                            return Ok(Request::None);
-                        }
-                        if reverse && i == Some(1) && pop.scroll > 0 {
-                            let next = u.menu_rows(pop.menu).1[pop.scroll - 1].2;
-                            u.scroll(-1);
-                            u.focus = next;
-                            return Ok(Request::None);
-                        }
+                        drawing::layout(u, w.size()?.0 as f32 / s, w.size()?.1 as f32 / s)
                     }
                     u.navigate(reverse)
                 } else if matches!(key, 13 | 32) && u.focus.is_some() && !repeat {

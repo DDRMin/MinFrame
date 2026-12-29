@@ -352,6 +352,143 @@ fn liquid_fit_and_picker_alignment() {
 }
 
 #[test]
+fn track_pickers_have_no_header_action_and_scroll_from_the_first_track() {
+    for menu in [Menu::Subtitles, Menu::Audio] {
+        let mut u = player();
+        let tracks: Vec<_> = (0..15).map(|i| (i, format!("Track {i}"), i == 0)).collect();
+        u.details.audio = tracks.clone();
+        u.details.subtitles = tracks;
+        u.open(menu, Rect::default(), true);
+        u.layout(390., 190.);
+        let first = if menu == Menu::Subtitles {
+            usize::MAX
+        } else {
+            0
+        };
+        assert_eq!(u.focus, Some(Action::Item(first)));
+        assert!(u.frame.node(Action::CloseMenu).is_none());
+        assert!(u.frame.node(Action::Item(0)).unwrap().selected);
+        for reverse in [false, true] {
+            for _ in 0..10 {
+                u.navigate(reverse);
+                u.layout(390., 190.);
+                assert!(u.frame.node(u.focus.unwrap()).is_some());
+            }
+            if !reverse {
+                assert!(u.popup.as_ref().unwrap().scroll > 0)
+            }
+        }
+        assert_eq!(u.focus, Some(Action::Item(first)));
+    }
+}
+
+#[test]
+fn picker_width_accounts_for_heading_footer_and_each_label() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.details.audio = vec![(1, "AAC".into(), true)];
+    u.details.subtitles = vec![(1, "Off".into(), false)];
+    u.files = vec!["Short".into(), "Long".into()];
+    let mut measure = |label: &str, _: f32| {
+        Some(match label {
+            "Audio output…" => 105.5,
+            "Subtitles" => 92.,
+            "Long" => 291.4,
+            _ => 50.,
+        })
+    };
+    for (menu, expected) in [
+        (Menu::Audio, 186.),
+        (Menu::Subtitles, 172.),
+        (Menu::Playlist, 372.),
+    ] {
+        u.open(menu, Rect::default(), false);
+        u.layout_with_text(900., 480., &mut measure);
+        let bounds = u.frame.panels.last().unwrap().bounds;
+        assert_eq!(bounds.w, expected);
+        u.layout_with_text(900., 480., &mut |_, _| {
+            panic!("remeasured unchanged picker")
+        });
+        assert_eq!(u.frame.panels.last().unwrap().bounds, bounds);
+        u.dismiss();
+    }
+    u.open(Menu::Playlist, Rect::default(), false);
+    u.layout_with_text(264., 480., &mut measure);
+    let bounds = u.frame.panels.last().unwrap().bounds;
+    assert_eq!((bounds.x, bounds.w), (12., 240.));
+    u.layout_with_text(900., 480., &mut measure);
+    assert_eq!(u.frame.panels.last().unwrap().bounds.w, 372.);
+}
+
+#[test]
+fn playlist_width_grows_for_new_pages_and_resets_on_reopen() {
+    let mut u = player();
+    u.files = vec!["short".into(); 30];
+    u.files[29] = "long".into();
+    let mut measure = |label: &str, _: f32| Some(if label == "long" { 1200. } else { 52. });
+    u.open(Menu::Playlist, Rect::default(), false);
+    for (delta, width) in [(0, 160.), (30, 560.), (-30, 560.)] {
+        u.scroll(delta);
+        u.layout_with_text(1100., 520., &mut measure);
+        assert_eq!(u.frame.panels.last().unwrap().bounds.w, width);
+    }
+    u.dismiss();
+    u.open(Menu::Playlist, Rect::default(), false);
+    u.layout_with_text(1100., 520., &mut measure);
+    assert_eq!(u.frame.panels.last().unwrap().bounds.w, 160.);
+}
+
+#[test]
+fn playlist_opens_on_current_episode() {
+    let mut u = player();
+    u.files = (1..=24).map(|n| format!("Lesson {n}.mp4")).collect();
+    u.current = 17;
+    u.open(Menu::Playlist, Rect::default(), false);
+    u.layout(480., 260.);
+    let item = u.frame.node(Action::Item(17)).unwrap();
+    assert!(item.selected);
+    assert_eq!(item.label, "Lesson 18.mp4");
+    u.scroll(100);
+    u.layout(480., 260.);
+    assert_eq!(
+        u.frame.node(Action::Item(23)).unwrap().label,
+        "Lesson 24.mp4"
+    );
+    assert!(u.frame.node(Action::Item(17)).is_none());
+}
+
+#[test]
+fn playlist_uses_the_transport_picker_and_scrolls_above_the_bar() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.files = (1..=40).map(|i| format!("Series - {i}.mkv")).collect();
+    u.current = 25;
+    u.open(Menu::Playlist, Rect::default(), true);
+    u.layout(900., 385.);
+    let bar = u
+        .frame
+        .panels
+        .iter()
+        .find(|p| p.kind == Kind::Transport)
+        .unwrap();
+    let picker = u.frame.panels.last().unwrap();
+    let anchor = u.frame.node(Button::Playlist.into()).unwrap().rect;
+    assert_eq!(u.popup.as_ref().unwrap().anchor, anchor);
+    assert!(picker.bounds.y + picker.bounds.h < bar.bounds.y);
+    assert!(picker.bounds.x < anchor.x && picker.bounds.x + picker.bounds.w > anchor.x);
+    assert!(u.frame.node(Action::CloseMenu).is_none());
+    let item = u.frame.node(Action::Item(25)).unwrap();
+    assert!(item.selected && matches!(item.face, Face::Track));
+    u.navigate(true);
+    u.layout(900., 385.);
+    assert_eq!(u.focus, Some(Action::Item(24)));
+    assert_eq!(
+        u.frame.node(Action::Item(24)).unwrap().label,
+        "Series - 25.mkv"
+    );
+}
+
+#[test]
 fn desktop_appearance_hits_and_slider_round_trips() {
     let mut u = player();
     u.a = Appearance::fresh();

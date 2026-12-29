@@ -12,7 +12,21 @@ The window owns an STA, scalar chrome flags and a stable accessibility box, clea
 
 Each panel has a visual group, optional effect branch, and its own ink surface. [AddVisual](https://learn.microsoft.com/en-us/windows/win32/api/dcomp/nf-dcomp-idcompositionvisual-addvisual) with a null sibling and false places the new child on top. Compare geometry and content before invalidating or rebuilding. Reuse the brush and up to 256 DirectWrite layouts. Slider and play/pause shape changes redraw the affected panel. DirectComposition owns popup scale, offset and opacity. One outgoing page may remain attached beneath the incoming menu during navigation. Only the current model participates in hit testing and UI Automation. See [motion](ANIMATIONS.md). Changes in geometry can allocate a new surface. The progress timer is 200 ms only while playing with visible controls outside the Appearance workspace. The workspace is a modal panel with a scaled video preview, immediate hover updates and keyboard navigation. The sidebar links to the existing compact option pages. No movie frame callback drives UI. Loading feedback starts after 350 ms if loading persists. File traversal, dialogs, DLL validation and session initialization remain synchronous.
 
+## Media picker width
+
+Playlist, Audio and Subtitles share a content-sized panel. DirectWrite measures the heading and visible rows, including Audio output, with the same semibold face and logical font sizes used to draw them. The core adds 58 units for the icon column and 22 for right padding and the scrollbar. Width stays between 160 and 560 logical units, with the viewport margin taking precedence. Long labels use the existing ellipsis.
+
+The open picker remembers its page dimensions, typeface and text size so progress updates do not repeat text measurement. Scrolling can expand the panel for longer entries. It keeps the widest measured page until dismissal to avoid shrinking under the pointer. Reopening starts a fresh measurement.
+
+## Windows taskbar
+
+The window sets both WM_SETICON sizes using the current monitor DPI and keeps the private handles alive through replacement or HWND destruction. Explorer's `TaskbarButtonCreated` message posts a private notification to the dispatcher. On each notification the UI thread reacquires ITaskbarList3, calls HrInit and resends the current state. Shell failures leave playback available.
+
+The frontend sends [playback overlays](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-setoverlayicon) for playing and paused states, with [progress](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist3-setprogressvalue) when duration is known. It tracks whole percentages and native normal or paused progress. Loading, idle, error and end clear both. The visible transport clock supplies the position when available. Otherwise a known-duration playing file with a live shell proxy uses the same timer at roughly one tick per percentage point, bounded to 300 ms through 60 s. Those ticks skip layout, rendering and cache queries. Pausing and seeking refresh the position independently.
+
 ## Lifetime
+
+Single-file open, drop and ordinary command-line launch use `desktop/playlist.rs` to match local video siblings by a case-insensitive series prefix and a season/episode number, a part number or a spaced dash before a title. Numbered episodes sort numerically and titles alphabetically. Discovery runs once per selection, skips hidden, system and reparse entries, and checks each matched path through `Media::open`. An inaccessible directory or more than 4,096 entries leaves the selected file alone. The selection index travels with the list. Folder opens and explicit multi-file input bypass matching. The playlist menu builds just its visible rows and scrolls to the active file when opened.
 
 Manual file replacement and Stop recreate an active session so a stale END_FILE cannot advance the new playlist. Normal sequential EOF keeps the client. A no-argument launch or interactive replacement remains on an EOF/retry screen. CLI-only files retain automatic exit after the last file. The measurement hold uses an empty frame. Idle currently initializes the pinned engine even before file selection.
 

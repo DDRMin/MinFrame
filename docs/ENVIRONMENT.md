@@ -2,6 +2,8 @@
 
 ## UI qualification · 2026-12-28
 
+The icon build uses `x64/rc.exe` from the Windows SDK. Set `WindowsSdkDir` to the SDK root for a nonstandard installation. The default search starts at `Windows Kits/10` under Program Files (x86). The tested SDK included `10.0.28000.0`.
+
 Same x64 toolchain and installed engine. The active Windows 11 desktop reported 2880×1800 at 120 Hz, 10 bpc, Advanced Color off. A 1096×616 client resolved to scale 1.75. DirectComposition device 3 accepted the Gaussian effect. See [glass proof](GLASS-RENDERING.md) and [measurements](PHASE5.md). Desktop checks use the existing Python, FFmpeg, FFprobe, PresentMon and Windows accessibility interfaces. No installation or display setting changes.
 
 ## Phase 3 additions

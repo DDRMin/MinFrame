@@ -1,5 +1,13 @@
 # Regional video glass
 
+## Control highlights
+
+Buttons, menu rows and appearance options share two Direct2D gradient brushes. The first draws a soft reflection across the face. The second picks out opposite edges when Rim is enabled. Hover stays neutral, selection adds the accent colour and a press darkens the face. These highlights reuse the panel backdrop without adding a blur, video sample or composition surface per button.
+
+The painter creates the brushes on first use and releases them with the UI device. Solid mode, Battery Saver and resource creation failures use flat feedback. Keyboard focus keeps its own outline. Opening or dismissing a menu updates its button even while playback is paused. Motion Off applies the new state immediately.
+
+## Panel backdrop
+
 [Initial moving test A](../benchmarks/ui/probe0.png) and [test B](../benchmarks/ui/probe1.png) show the same clip bounds across changing content. The test used an unpainted 750 × 300 pixel region during development. The working controls add a separate foreground. Screenshots are actual client-area captures using a test-only FFmpeg tool. There is no capture in the presentation path.
 
 1. Retain the idle mpv composition swap chain as before. Bind the same COM object to a child source visual in client coordinates for each visible glass surface.

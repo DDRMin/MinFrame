@@ -6,13 +6,16 @@ mod frontend;
 mod glass;
 mod memory;
 mod overlay;
+mod playlist;
 mod shell;
+mod taskbar;
 mod window;
 use frontend::{Frontend, Request};
 use memory::Profiler;
 use mpv_backend::{Output, Player};
 use player_core::ui::Stage;
 use player_core::{Command, Event, Media, Playback, Settings, State};
+use playlist::Playlist;
 use std::time::Instant;
 use window::{Composition, DISPLAY, FINISH, RESIZE, SAMPLE, WAKE, Window};
 use windows::{
@@ -91,7 +94,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
     let profile = Profiler(options.memory.then_some(start));
     profile.record("entry");
     display::verify_native()?;
-    let window = Window::new(
+    let mut window = Window::new(
         !options.diagnostics
             && !options.smoke
             && !options.idle
@@ -123,9 +126,15 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
         ..Default::default()
     };
     let mut interactive = files.is_empty();
+    let Playlist {
+        mut files,
+        current: mut index,
+    } = if options.smoke || options.idle || options.memory || options.recover {
+        Playlist::explicit(files)
+    } else {
+        Playlist::discover(files)
+    };
     let mut front = Frontend::new(&settings, &files, options.diagnostics);
-    let mut files = files;
-    let mut index = 0;
     let mut active = !files.is_empty();
     let mut failure = None;
     'playlist: loop {
@@ -206,8 +215,8 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     }
                     match request {
                         Request::Open(next) => {
-                            files = next;
-                            index = 0;
+                            files = next.files;
+                            index = next.current;
                             active = true
                         }
                         Request::Select(i) => {
@@ -396,6 +405,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     }
                 }
                 RESIZE => {
+                    window.refresh_icons();
                     dirty = true;
                     let new = window.size()?;
                     if new.0 != 0 && new.1 != 0 && new != size {

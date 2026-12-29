@@ -45,6 +45,16 @@ pub(super) fn icon(b: Button, u: &Ui) -> char {
 }
 impl Ui {
     pub fn layout(&mut self, w: f32, h: f32) {
+        self.layout_with_text(w, h, &mut |_, _| None)
+    }
+
+    /// Measure single-line semibold labels in logical units using the active typeface.
+    pub fn layout_with_text(
+        &mut self,
+        w: f32,
+        h: f32,
+        measure: &mut dyn FnMut(&str, f32) -> Option<f32>,
+    ) {
         self.frame.panels.clear();
         if !w.is_finite() || !h.is_finite() || w < 200. || h < 145. {
             return;
@@ -118,7 +128,7 @@ impl Ui {
         if dashboard {
             self.frame.panels.push(self.appearance_page(w, h));
         } else if self.popup.is_some() {
-            if let Some(p) = self.popup_panel(w, h) {
+            if let Some(p) = self.popup_panel(w, h, measure) {
                 self.frame.panels.push(p)
             }
         } else if let Some(p) = self.tip(w, h) {
@@ -471,20 +481,26 @@ impl Ui {
             self.hover = None
         }
     }
-    fn popup_panel(&mut self, w: f32, h: f32) -> Option<Panel> {
-        let menu = self.popup.as_ref()?.menu;
-        let (title, rows) = self.menu_rows(menu);
-        if self.a.liquid() && matches!(menu, Menu::Audio | Menu::Subtitles) && h >= 270. {
-            return self.track_picker(w, h, title, rows);
+    fn popup_panel(
+        &mut self,
+        w: f32,
+        h: f32,
+        measure: &mut dyn FnMut(&str, f32) -> Option<f32>,
+    ) -> Option<Panel> {
+        let pop = self.popup.as_ref()?;
+        let menu = pop.menu;
+        if matches!(menu, Menu::Audio | Menu::Subtitles | Menu::Playlist) {
+            return self.media_picker(w, h, measure);
         }
+        let capacity = (((h - 74.) / ROW) as usize).clamp(1, 12);
+        let (title, rows, len) = self.menu_page(menu, pop.scroll, capacity);
         let info = self.popup.as_mut()?;
-        let width = (w - 16.).min(if matches!(menu, Menu::Category(_)) {
-            346.
-        } else {
-            276.
+        let width = (w - 16.).min(match menu {
+            Menu::Category(_) => 346.,
+            _ => 276.,
         });
-        let count = (((h - 74.) / ROW) as usize).clamp(1, 12).min(rows.len());
-        info.scroll = info.scroll.min(rows.len() - count);
+        let count = rows.len();
+        info.scroll = info.scroll.min(len - count);
         let height = 54. + count as f32 * ROW;
         let anchor = info.anchor;
         let y = if anchor.y > height + 16. {
@@ -526,10 +542,7 @@ impl Ui {
             }),
             Some(back.map(Action::Menu).unwrap_or(Action::CloseMenu)),
         );
-        let len = rows.len();
-        for (i, Row(label, value, act, selected)) in
-            rows.into_iter().skip(info.scroll).take(count).enumerate()
-        {
+        for (i, Row(label, value, act, selected)) in rows.into_iter().enumerate() {
             let rect = Rect::new(r.x + 7., r.y + 44. + i as f32 * ROW, width - 14., ROW);
             p.nodes.push(Node {
                 rect,

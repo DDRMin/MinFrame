@@ -131,6 +131,7 @@ pub enum Face {
     Badge,
     Divider,
     Track,
+    PlaylistIcon,
     Speed,
     CaptionLogo,
     Settings(Widget),
@@ -284,10 +285,17 @@ impl Ui {
             menu,
             anchor,
             restore,
-            scroll: 0,
+            // Keep the playing item visible even when the list spans many pages.
+            scroll: if menu == Menu::Playlist {
+                self.current
+            } else {
+                0
+            },
             keyboard,
+            measured: None,
         });
-        self.focus = None;
+        self.focus = (keyboard && menu == Menu::Playlist && self.current < self.files.len())
+            .then_some(Action::Item(self.current));
         self.hover = None;
     }
     pub fn dismiss(&mut self) {
@@ -298,6 +306,41 @@ impl Ui {
         }
     }
     pub fn navigate(&mut self, reverse: bool) {
+        if let Some(pop) = &self.popup
+            && self.focus.is_some()
+        {
+            // Only count actual rows. Some menus have a header button, track pickers don't.
+            let rows = self
+                .frame
+                .focusables()
+                .filter(|n| matches!(n.face, Face::Row(_) | Face::Track));
+            let mut visible = 0;
+            let mut focused = None;
+            for row in rows {
+                if row.action == self.focus {
+                    focused = Some(visible);
+                }
+                visible += 1;
+            }
+            let next = if reverse && focused == Some(0) {
+                pop.scroll.checked_sub(1)
+            } else if !reverse && focused.is_some_and(|i| i + 1 == visible) {
+                Some(pop.scroll + visible)
+            } else {
+                None
+            };
+            if let Some(action) = next.and_then(|index| {
+                if pop.menu == Menu::Playlist {
+                    self.files.get(index).map(|_| Action::Item(index))
+                } else {
+                    self.menu_rows(pop.menu).1.get(index)?.2
+                }
+            }) {
+                self.scroll(if reverse { -1 } else { 1 });
+                self.focus = Some(action);
+                return;
+            }
+        }
         let actions: Vec<_> = self.frame.focusables().filter_map(|n| n.action).collect();
         if actions.is_empty() {
             return;

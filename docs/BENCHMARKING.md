@@ -1,5 +1,9 @@
 # Playback measurements
 
+Record whether Explorer has created the taskbar button during hidden and minimized comparisons. The earlier UI measurements predate taskbar progress. With `--diagnostics`, `event=taskbar` records accepted shell updates, including resets. See [clock behavior](UI-ARCHITECTURE.md#windows-taskbar).
+
+Single-video launches now include a bounded sibling scan when the filename suggests a series. Use a dedicated folder with one fixture for isolated startup measurements. Smoke, recovery, idle and memory probes keep their exact input list. The series scenario in `python scripts/ui_test.py --no-capture` uses isolated copies of the synthetic AVC clip to check startup selection and automatic advancement.
+
 ## Wide controls
 
 Run `scripts/ui_bench.ps1 -Wide -Runs 2` and `python scripts/ui_summary.py --wide` after generating the AVC fixture. The comparison uses two visible runs per material in reverse order on the second pass. Both use Wide, the custom title bar, 100% UI scale and isolated settings. The report includes the saved preui1 and preui2 reference trials from Phase 3. Those trials used an earlier build, a shorter client area and native chrome. Only the two Wide rows share the same geometry. Process counters exclude the compositor. See [the results](PHASE5.md#wide-controls) and [the matrix](../benchmarks/ui/wide-matrix.csv).

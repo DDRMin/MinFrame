@@ -1,4 +1,30 @@
-# MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-28
+# MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
+
+## Liquid control highlights · 2026-12-29
+
+Paused release captures on the 175% SDR desktop showed [glass highlights](GLASS-RENDERING.md#control-highlights) on Audio and Subtitles. Audio stayed tinted while the pointer hovered a different track, then cleared on dismissal. The x64 build gate passed with 39 Rust tests. All 16 isolated desktop scenarios, native dialogs, track selection, screenshot export and UI Automation passed. The 720p smoke test reported zero renderer and decoder drops.
+
+The existing swap-chain output query diagnostic and Matroska index warning appeared during desktop testing. HDR appearance, other physical scale settings and the incremental GPU cost of the highlights remain unmeasured.
+
+## Adaptive media menus · 2026-12-28
+
+[Playlist, Audio and Subtitles](UI-ARCHITECTURE.md#media-picker-width) now fit the rendered text. At 175% scaling on SDR, release captures showed a roughly 650-pixel playlist with all three long filenames intact, a 323-pixel audio panel and a 280-pixel subtitle panel. Mouse selection opened the requested next episode in a synthetic series. Other physical DPI settings remain unverified.
+
+The x64 build gate passed with 38 Rust tests including proportional glyphs, cached widths, long pages and narrow windows. Native dialogs, track selection, UI Automation and 720p smoke passed. Smoke reported zero decoder and renderer drops. The existing swap-chain output warning persists.
+
+## Taskbar and playlist picker · 2026-12-28
+
+All 16 isolated desktop scenarios passed without capture. One recording attempt stopped at an obscured window. The auto-hide check now sends pointer leave to the test window and checks UI reports separately from shell updates.
+
+Windows uses the tighter [glass icon](ASSETS.md) at native DPI. The [taskbar button](UI-ARCHITECTURE.md#windows-taskbar) shows playing and paused badges and progress for known durations. Playlist uses the same anchored panel, animation and radio selection as Audio and Subtitles. It reserves extra width for filenames and opens at the playing episode.
+
+The locked x64 gate passed with 35 Rust tests, Clippy, debug and release builds and PE checks. The engine audit, dialog tests, UI Automation and 720p smoke passed. The known mpv output-query warning remains. At 175% on SDR, local captures of a fresh taskbar button confirmed a larger icon, upper-right play and pause indicators and blue and yellow progress. A grouped button with an older running instance retained its previous artwork. The new build also updated progress while minimized, during paused seeks and after resuming. A mouse test opened Playlist above the controls on episode 172 and selected 173. Explorer restart, physical DPI transitions, HDR and power impact remain unverified.
+
+## App icon, track pickers and series playback · 2026-12-28
+
+MinFrame embeds the [supplied glass icon](ASSETS.md) and uses it in the caption and home screen. The first desktop launch exposed an unsupported bitmap format. Conversion to premultiplied BGRA fixed it. A failed logo conversion falls back to a glyph. Audio and Subtitles keep a single radio indicator, with Esc and outside-click dismissal. [Single-video discovery](UI-ARCHITECTURE.md#lifetime) preserves the starting file and supports previous episodes, numeric ordering and automatic advancement. Matching uses filename conventions and skips directories over 4,096 entries.
+
+The locked x64 gate passed with 33 Rust tests, Clippy, both builds, PE checks and a separate SDK digest verification. All 15 desktop scenarios passed. SDR captures at 175% showed the icon, both pickers and a three-item playlist with episode 2 selected. The unrelated fourth clip was excluded. Playback advanced from 2 to 10. After limiting playlist layout to visible rows, the full suite passed again without capture. Dialog and preset tests, UI Automation and 720p smoke passed with zero drops in the smoke run. The known mpv output-query warning persists. HDR, other scaling factors on physical displays, Explorer icon caching and very large library performance remain unverified.
 
 ## Playback and popup motion · 2026-12-28
 

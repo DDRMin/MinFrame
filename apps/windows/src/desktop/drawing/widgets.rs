@@ -445,7 +445,9 @@ impl Canvas<'_> {
         let selected = n.selected;
         let label = &n.label;
         let active = hot.max(down);
-        let pill = |r: Rect| self.shape(r, 7., c.accent, 0.12 * active, 0.);
+        let pill = |r: Rect, radius: f32, strength: f32| {
+            self.highlight(r, radius, hot, down, if selected { strength } else { 0. })
+        };
         match *widget {
             Widget::Card => {
                 self.shape(r, 10., c.surface, 1., 0.);
@@ -464,10 +466,9 @@ impl Canvas<'_> {
             }
             Widget::Link(icon) => {
                 if selected {
-                    self.shape(r, 8., c.accent, 0.31, 0.);
                     self.shape(r, 8., c.accent, 1., 1.)
                 }
-                pill(r);
+                pill(r, 8., 0.85);
                 self.text(
                     Rect::new(r.x + 10., r.y, 21., r.h),
                     &icon.to_string(),
@@ -502,7 +503,7 @@ impl Canvas<'_> {
                 )
             }
             Widget::Radio => {
-                pill(r);
+                pill(r, 7., 0.48);
                 self.radio(Rect::new(r.x + 3., r.y + 4., 13., 13.), selected);
                 self.text(
                     Rect::new(r.x + 23., r.y, r.w - 25., r.h),
@@ -514,7 +515,7 @@ impl Canvas<'_> {
                 )?
             }
             Widget::Switch(_, hint) => {
-                pill(r);
+                pill(r, 7., 0.);
                 let track = Rect::new(r.x + r.w - 39., r.y + r.h / 2. - 9., 38., 19.);
                 self.shape(
                     track,
@@ -574,13 +575,7 @@ impl Canvas<'_> {
             }
             Widget::Segment | Widget::Customize => {
                 let button = matches!(widget, Widget::Customize);
-                self.shape(
-                    r,
-                    6.,
-                    if selected { c.accent } else { c.text },
-                    if selected { 0.50 } else { 0.07 },
-                    0.,
-                );
+                self.shape(r, 6., c.text, 0.07, 0.);
                 self.shape(
                     r,
                     6.,
@@ -588,7 +583,7 @@ impl Canvas<'_> {
                     if selected || button { 0.48 } else { 0.21 },
                     1.,
                 );
-                pill(r);
+                pill(r, 6., 1.);
                 if button {
                     self.text(
                         Rect::new(r.x + 15., r.y, 24., r.h),
@@ -602,7 +597,8 @@ impl Canvas<'_> {
                 self.text(r, label, if button { 12. } else { 10. }, c.text, true, true)?
             }
             Widget::Option(k, i, detail) => {
-                self.shape(r, 7., c.text, 0.039 + 0.08 * active, 0.);
+                self.shape(r, 7., c.text, 0.039, 0.);
+                pill(r, 7., 0.5);
                 self.shape(
                     r,
                     7.,

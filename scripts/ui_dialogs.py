@@ -64,15 +64,16 @@ def main():
             wait_for(proc,log,"stage=Paused")
             item(8)
             wait_for(proc,log,"menu=Some(Audio)")
-            key(40)
+            # The first track has focus as soon as the picker opens.
             key(40)
             key(13)
             wait_for(proc,log,"event=action id=Item(1)")
             item(10)
             wait_for(proc,log,"menu=Some(Subtitles)")
-            key(40)
+            # Move from Off to the first subtitle.
             key(40)
             key(13)
+            wait_for(proc,log,"event=action id=Item(0)")
             # Seek inside the synthetic SRT cue. Wait for the engine restart,
             # so that both exports use the same paused frame.
             for message in (0x201, 0x202):
@@ -90,6 +91,7 @@ def main():
             wait_for(proc,log,"event=action id=Stop")
             time.sleep(.7)
             assert "stage=Idle" in log.read_text(encoding="utf8").split("event=action id=Stop")[-1]
+            assert "event=taskbar stage=Idle percent=None" in log.read_text(encoding="utf8").split("event=action id=Stop")[-1]
             # Navigate from the keyboard-only More menu to Settings > Presets.
             item(3)
             def row(n):

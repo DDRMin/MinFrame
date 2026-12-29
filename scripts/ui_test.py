@@ -4,7 +4,11 @@ import ctypes as c
 from ctypes import wintypes as w
 from contextlib import contextmanager
 import os
+from pathlib import Path
+import re
+import shutil
 import subprocess
+import tempfile
 import time
 import tomllib
 from ui_capture import ui,owned_window,wait_for,capture,BIN,BENCH,OUT
@@ -15,6 +19,8 @@ capture_enabled=True
 prefs=base/"MinFrame"/"appearance.toml"
 
 ui.IsZoomed.argtypes=[w.HWND]
+ui.GetClassLongPtrW.argtypes=[w.HWND,c.c_int]
+ui.GetClassLongPtrW.restype=c.c_size_t
 ui.GetDpiForWindow.argtypes=[w.HWND]
 ui.SendMessageTimeoutW.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM,w.UINT,w.UINT,c.POINTER(c.c_size_t)]
 
@@ -46,11 +52,17 @@ def launch(name,case=None,choices=None,*,caption=False):
     log=BENCH/("ui-"+name+".log")
     if choices is not None:
         prefs.write_text("version=1\n[choices]\n"+choices,encoding="utf8")
-    args=[BIN,"--diagnostics"]+([OUT/(case+".mkv")] if case else [])
+    path=OUT/(case+".mkv") if isinstance(case,str) else case
+    args=[BIN,"--diagnostics"]+([path] if path else [])
     with log.open("wb") as dest,subprocess.Popen(args,stderr=dest,env={**os.environ,"LOCALAPPDATA":str(base)}) as proc:
         try:
             wait_for(proc,log,"event=restart" if case else "stage=Idle")
             hwnd=owned_window(proc)
+            assert ui.GetClassLongPtrW(hwnd,-14), "Missing window class icon"
+            for kind in (0,1):
+                icon=c.c_size_t()
+                if not ui.SendMessageTimeoutW(hwnd,0x7f,kind,0,2,1500,c.byref(icon)):raise c.WinError()
+                assert icon.value, "Missing DPI-specific window icon"
             if not ui.SetWindowPos(hwnd,-1,130,140,0,0,1):raise c.WinError()
             ui.SetForegroundWindow(hwnd)
             def post(msg,value=0,pos=0):
@@ -68,10 +80,61 @@ def launch(name,case=None,choices=None,*,caption=False):
             yield log,key,post,size,shot
             if proc.poll() is None:post(0x10)
             if proc.wait(timeout=10)!=0:raise RuntimeError(f"{name} failed")
-            if "overlay_retry" in log.read_text(encoding="utf8"):raise RuntimeError("Overlay fallback")
+            events=log.read_text(encoding="utf8")
+            for failure in ("overlay_retry", "logo_unavailable", "highlight_fallback"):
+                if failure in events:raise RuntimeError(f"{name} reported {failure}")
             print(name,"OK",flush=True)
         finally:
             if proc.poll() is None:proc.kill()
+
+def check_series():
+    with tempfile.TemporaryDirectory(dir=base) as folder:
+        root=Path(folder)
+        names=["Series S01E01.mkv","Series S01E2.mkv","Series S01E10.mkv","Other S01E03.mkv"]
+        for name in names:
+            shutil.copyfile(OUT/"avc.mkv",root/name)
+        with launch("series",root/names[1],"layout=4\nmaterial=1\nchrome=1\nvisibility=1") as (log,key,post,size,shot):
+            key(32)
+            time.sleep(.3)
+            for row,tag in [(8,"audio"),(10,"subtitles"),(12,"playlist")]:
+                key(0x5d)
+                for _ in range(row):key(40)
+                key(13)
+                shot(tag)
+                assert f"menu=Some({tag.title()})" in log.read_text(encoding="utf8")
+                key(27)
+            key(32)
+            key(39)
+            for _ in range(125):
+                time.sleep(.1)
+                events=log.read_text(encoding="utf8")
+                if names[2] in events:break
+            played=[line for line in events.splitlines() if 'key="filename"' in line]
+            assert names[1] in played[0] and names[2] in played[-1] and events.count("event=eof ")==1,played
+            assert "event=taskbar stage=Loading percent=None" in events.split("event=eof ")[-1]
+
+def check_taskbar():
+    with launch("taskbar","avc","visibility=1") as (log,key,post,size,shot):
+        def progress():
+            events=log.read_text(encoding="utf8")
+            assert "taskbar_unavailable" not in events
+            return re.findall(r"event=taskbar stage=(\w+) percent=Some\((\d+)\)",events)
+        post(0x112,0xf020)  # SC_MINIMIZE
+        time.sleep(.5)
+        first=progress()[-1]
+        time.sleep(1.)
+        last=progress()[-1]
+        assert first[0]==last[0]=="Playing" and int(last[1])>int(first[1]),(first,last)
+        post(0x112,0xf120)  # SC_RESTORE
+        key(32)
+        time.sleep(.45)
+        paused=progress()
+        assert paused[-1][0]=="Paused",paused
+        time.sleep(.55)
+        assert progress()==paused,"Progress changed during pause"
+        key(32)
+        time.sleep(.45)
+        assert progress()[-1][0]=="Playing"
 
 def main():
     prefs.parent.mkdir(parents=True,exist_ok=True)
@@ -97,6 +160,8 @@ def main():
         shot("light")
     with launch("restore") as (log,key,post,size,shot):
         assert "theme=Light" in log.read_text(encoding="utf8")
+    check_series()
+    check_taskbar()
     with launch("transport","avc","visibility=1") as (log,key,post,size,shot):
         shot("frosted")
         # Pause at the centered transport button and drag the seekbar to halfway.
@@ -110,6 +175,7 @@ def main():
         post(0x202,0,(466<<16)|548)
         time.sleep(.55)
         assert "position=Some(5." in log.read_text(encoding="utf8")
+        assert "event=taskbar stage=Paused percent=Some(50)" in log.read_text(encoding="utf8")
         post(0x205,0,(200<<16)|800)
         shot("context")
         key(27)
@@ -170,10 +236,16 @@ def main():
         shot("styles")
         key(27)
     with launch("hide","avc","timeout=0") as (log,key,post,size,shot):
-        time.sleep(1.6)
-        key(0x49)
-        time.sleep(.1)
-        assert "visible=false" in log.read_text(encoding="utf8").split("stage=Playing")[-1]
+        # Leave the transport before testing inactivity, without moving the desktop cursor.
+        time.sleep(.25)
+        post(0x2a3)
+        time.sleep(1.25)
+        for _ in range(10):
+            key(0x49)
+            time.sleep(.2)
+            reports=[s for s in log.read_text(encoding="utf8").splitlines() if s.startswith("event=ui stage=Playing ")]
+            if reports and "visible=false" in reports[-1]:break
+        assert "visible=false" in reports[-1]
         key(0x78)
         shot("recovered")
 

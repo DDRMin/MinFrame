@@ -14,12 +14,36 @@ pub enum Menu {
     Edit(Button),
     Preset(usize),
 }
+impl Action {
+    /// Keep activation and the highlighted transport button in sync.
+    pub fn menu(self) -> Option<Menu> {
+        match self {
+            Self::Menu(m) => Some(m),
+            Self::Button(Button::Settings) => Some(Menu::Category(Page::Appearance)),
+            Self::Button(Button::More) => Some(Menu::More),
+            Self::Button(Button::Audio) => Some(Menu::Audio),
+            Self::Button(Button::Subtitles) => Some(Menu::Subtitles),
+            Self::Button(Button::Speed) => Some(Menu::Speed),
+            Self::Button(Button::Playlist) => Some(Menu::Playlist),
+            _ => None,
+        }
+    }
+}
 pub struct Popup {
     pub menu: Menu,
     pub anchor: Rect,
     pub restore: Option<Action>,
     pub scroll: usize,
     pub keyboard: bool,
+    pub(super) measured: Option<PickerSize>,
+}
+
+pub(super) struct PickerSize {
+    pub start: usize,
+    pub count: usize,
+    pub font: &'static str,
+    pub size: f32,
+    pub width: f32,
 }
 pub const SPEEDS: [u8; 9] = [1, 2, 3, 4, 5, 6, 8, 12, 16];
 pub struct Row(pub String, pub String, pub Option<Action>, pub bool);
@@ -41,6 +65,17 @@ impl Row {
 }
 impl Ui {
     pub fn menu_rows(&self, menu: Menu) -> (&'static str, Vec<Row>) {
+        let (title, rows, _) = self.menu_page(menu, 0, usize::MAX);
+        (title, rows)
+    }
+
+    /// Return one page and the full row count. Clamp the last page to fill the available space.
+    pub(super) fn menu_page(
+        &self,
+        menu: Menu,
+        scroll: usize,
+        capacity: usize,
+    ) -> (&'static str, Vec<Row>, usize) {
         use Button::*;
         let a = &self.a;
         let mut rows = vec![];
@@ -92,7 +127,9 @@ impl Ui {
                 );
                 "MinFrame"
             }
-            Menu::Style => return self.menu_rows(Menu::Category(Page::Appearance)),
+            Menu::Style => {
+                return self.menu_page(Menu::Category(Page::Appearance), scroll, capacity);
+            }
             Menu::Settings => {
                 for p in Page::ALL {
                     rows.push(Row::link(p.title(), Menu::Category(p)))
@@ -196,8 +233,19 @@ impl Ui {
                 "Chapters"
             }
             Menu::Playlist => {
-                for (i, n) in self.files.iter().enumerate() {
-                    rows.push(Row::new(n, Action::Item(i)).mark(self.current == i))
+                // Avoid cloning thousands of offscreen filenames on progress ticks.
+                let len = self.files.len();
+                if len > 0 {
+                    let start = scroll.min(len.saturating_sub(capacity));
+                    let page = self
+                        .files
+                        .iter()
+                        .enumerate()
+                        .skip(start)
+                        .take(capacity)
+                        .map(|(i, name)| Row::new(name, Action::Item(i)).mark(self.current == i))
+                        .collect();
+                    return ("Playlist", page, len);
                 }
                 "Playlist"
             }
@@ -205,7 +253,11 @@ impl Ui {
         if rows.is_empty() {
             rows.push(Row("None in this file".into(), String::new(), None, false))
         }
-        (title, rows)
+        let len = rows.len();
+        let start = scroll.min(len.saturating_sub(capacity));
+        rows.drain(..start);
+        rows.truncate(capacity);
+        (title, rows, len)
     }
 }
 impl Menu {

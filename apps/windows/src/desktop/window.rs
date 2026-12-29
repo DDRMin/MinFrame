@@ -13,15 +13,52 @@ use windows::{
         System::{Com::*, LibraryLoader::GetModuleHandleW},
         UI::{HiDpi::*, WindowsAndMessaging::*},
     },
-    core::{Error, IUnknown, Interface, w},
+    core::{Error, IUnknown, Interface, PCWSTR, w},
 };
 
+// MAKEINTRESOURCEW for the icon groups in minframe.rc.
+pub(super) const APP_ICON: u16 = 1;
+pub(super) const PLAY_ICON: u16 = 2;
+pub(super) const PAUSE_ICON: u16 = 3;
+fn resource_id(id: u16) -> PCWSTR {
+    PCWSTR(std::ptr::without_provenance(usize::from(id)))
+}
+pub(super) const TASKBAR: u32 = WM_APP + 5;
+const TASKBAR_MESSAGE: WINDOW_LONG_PTR_INDEX = WINDOW_LONG_PTR_INDEX(size_of::<isize>() as i32);
 pub(super) const CANCEL: u32 = WM_APP + 4;
 pub(super) const WAKE: u32 = WM_APP + 1;
 pub(super) const RESIZE: u32 = WM_APP + 2;
 pub(super) const DISPLAY: u32 = WM_APP + 3;
 pub(super) const SAMPLE: usize = 1;
 pub(super) const FINISH: usize = 2;
+
+pub(super) struct Icon(pub HICON);
+impl Icon {
+    pub fn load(resource: u16, size: i32) -> windows::core::Result<Self> {
+        // SAFETY: numeric resource in this module. Omitting LR_SHARED gives
+        // us ownership of an independent icon of the requested dimensions.
+        unsafe {
+            let module = HINSTANCE(GetModuleHandleW(None)?.0);
+            let image = LoadImageW(
+                Some(module),
+                resource_id(resource),
+                IMAGE_ICON,
+                size,
+                size,
+                LR_DEFAULTCOLOR,
+            )?;
+            Ok(Self(HICON(image.0)))
+        }
+    }
+}
+impl Drop for Icon {
+    fn drop(&mut self) {
+        // SAFETY: private icon, after replacement or destruction of the HWND.
+        unsafe {
+            let _ = DestroyIcon(self.0);
+        }
+    }
+}
 struct Apartment;
 impl Drop for Apartment {
     fn drop(&mut self) {
@@ -34,6 +71,7 @@ pub(super) struct Window {
     pub hwnd: HWND,
     pub access: Box<super::access::Access>,
     remember: bool,
+    icons: Option<(u32, Icon, Icon)>,
     _com: Apartment,
 }
 impl Window {
@@ -46,11 +84,13 @@ impl Window {
             let com = Apartment;
             let instance = HINSTANCE(GetModuleHandleW(None)?.0);
             let class = WNDCLASSW {
-                cbWndExtra: size_of::<isize>() as i32,
+                cbWndExtra: 2 * size_of::<isize>() as i32,
                 style: CS_DBLCLKS,
                 hInstance: instance,
                 lpszClassName: w!("MinFrame.Window"),
                 lpfnWndProc: Some(procedure),
+                // Shared class icon owned by Windows for the life of the module.
+                hIcon: LoadIconW(Some(instance), resource_id(APP_ICON))?,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
                 hbrBackground: HBRUSH(GetStockObject(BLACK_BRUSH).0),
                 ..Default::default()
@@ -73,6 +113,8 @@ impl Window {
                 None,
             )?;
             windows::Win32::UI::Shell::DragAcceptFiles(hwnd, true);
+            let message = RegisterWindowMessageW(w!("TaskbarButtonCreated"));
+            SetWindowLongPtrW(hwnd, TASKBAR_MESSAGE, message as isize);
             if remember && let Some([x, y, w, h]) = super::shell::placement() {
                 let mut info = MONITORINFO {
                     cbSize: size_of::<MONITORINFO>() as u32,
@@ -101,12 +143,38 @@ impl Window {
                 WINDOW_LONG_PTR_INDEX(0),
                 std::ptr::from_ref(access.as_ref()) as isize,
             );
-            Ok(Self {
+            let mut window = Self {
                 hwnd,
                 access,
                 remember,
+                icons: None,
                 _com: com,
-            })
+            };
+            window.refresh_icons();
+            Ok(window)
+        }
+    }
+    pub fn refresh_icons(&mut self) {
+        // SAFETY: owned HWND. WM_SETICON borrows both icons until replaced.
+        // Only release the previous pair after both synchronous sends return.
+        unsafe {
+            let dpi = GetDpiForWindow(self.hwnd);
+            if self.icons.as_ref().is_some_and(|icons| icons.0 == dpi) {
+                return;
+            }
+            let large = Icon::load(APP_ICON, GetSystemMetricsForDpi(SM_CXICON, dpi));
+            let small = Icon::load(APP_ICON, GetSystemMetricsForDpi(SM_CXSMICON, dpi));
+            if let (Ok(big), Ok(small)) = (large, small) {
+                for (kind, icon) in [(ICON_BIG, &big), (ICON_SMALL, &small)] {
+                    SendMessageW(
+                        self.hwnd,
+                        WM_SETICON,
+                        Some(WPARAM(kind as usize)),
+                        Some(LPARAM(icon.0.0 as isize)),
+                    );
+                }
+                self.icons = Some((dpi, big, small));
+            }
         }
     }
     pub fn chrome(&self, u: &player_core::ui::Ui, scale: f32) -> Result<()> {
@@ -258,6 +326,10 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
     unsafe {
         let flags = GetWindowLongPtrW(h, GWLP_USERDATA);
         match msg {
+            id if id >= 0xc000 && id == GetWindowLongPtrW(h, TASKBAR_MESSAGE) as u32 => {
+                // Explorer can send this synchronously on initial creation or restart.
+                let _ = PostMessageW(Some(h), TASKBAR, WPARAM(0), LPARAM(0));
+            }
             WM_GETOBJECT if l.0 as i32 == windows::Win32::UI::Accessibility::UiaRootObjectId => {
                 // Window owns the stable box from registration until Drop clears this slot.
                 // Clone the shared snapshot before potentially reentrant UIA dispatch.
@@ -350,6 +422,7 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                     r.bottom - r.top,
                     SWP_NOZORDER | SWP_NOACTIVATE,
                 );
+                let _ = PostMessageW(Some(h), RESIZE, WPARAM(0), LPARAM(0));
             }
             _ => return DefWindowProcW(h, msg, w, l),
         }

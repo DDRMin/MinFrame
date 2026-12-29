@@ -1,5 +1,5 @@
 //! Native dialogs, user appearance store and OS accessibility preferences.
-use super::Result;
+use super::{Playlist, Result, playlist};
 use player_core::{Media, ui::*};
 use std::{
     ffi::OsString,
@@ -173,37 +173,26 @@ pub fn pick(hwnd: HWND, purpose: Purpose, base: Option<&Path>) -> Result<Option<
         Ok(Some(path))
     }
 }
-pub fn media(paths: Vec<PathBuf>) -> Result<Vec<Media>> {
+pub fn media(paths: Vec<PathBuf>) -> Result<Playlist> {
     let mut files = vec![];
+    let mut discover = paths.len() == 1;
     for path in paths {
         if path.to_string_lossy().starts_with(r"\\") {
             return Err("Choose a local drive".into());
         }
         if path.is_dir() {
+            discover = false;
             let mut items = vec![];
-            for entry in fs::read_dir(path)?.take(4096).flatten() {
+            for entry in fs::read_dir(path)?.take(playlist::LIMIT).flatten() {
                 let p = entry.path();
                 if entry.file_type().is_ok_and(|t| t.is_file())
-                    && p.extension().is_some_and(|e| {
-                        matches!(
-                            e.to_ascii_lowercase().to_str(),
-                            Some(
-                                "mkv"
-                                    | "mp4"
-                                    | "mov"
-                                    | "avi"
-                                    | "webm"
-                                    | "m4v"
-                                    | "ts"
-                                    | "flac"
-                                    | "wav"
-                                    | "mp3"
-                                    | "m4a"
-                                    | "ogg"
-                                    | "opus"
+                    && (playlist::video(&p)
+                        || p.extension().is_some_and(|e| {
+                            matches!(
+                                e.to_ascii_lowercase().to_str(),
+                                Some("flac" | "wav" | "mp3" | "m4a" | "ogg" | "opus")
                             )
-                        )
-                    })
+                        }))
                 {
                     items.push(p)
                 }
@@ -215,16 +204,20 @@ pub fn media(paths: Vec<PathBuf>) -> Result<Vec<Media>> {
         } else {
             files.push(Media::open(path)?)
         }
-        if files.len() > 4096 {
+        if files.len() > playlist::LIMIT {
             return Err("Choose fewer than 4097 files".into());
         }
     }
     if files.is_empty() {
         return Err("No supported files found".into());
     }
-    Ok(files)
+    Ok(if discover {
+        Playlist::discover(files)
+    } else {
+        Playlist::explicit(files)
+    })
 }
-pub fn dropped(drop: HDROP) -> Result<Vec<Media>> {
+pub fn dropped(drop: HDROP) -> Result<Playlist> {
     let mut paths = vec![];
     // SAFETY: WM_DROPFILES transfers the drop handle. Copy paths before DragFinish.
     unsafe {

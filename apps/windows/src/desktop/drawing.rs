@@ -1,12 +1,21 @@
 //! UI-thread DirectWrite cache and Direct2D drawing. Context belongs to BeginDraw.
 use super::overlay::Feedback;
+mod highlights;
 mod widgets;
+use highlights::Highlights;
 use player_core::ui::*;
 use std::collections::HashMap;
 use windows::{
-    Win32::Graphics::{
-        Direct2D::{Common::*, *},
-        DirectWrite::*,
+    Win32::{
+        Graphics::{
+            Direct2D::{Common::*, *},
+            DirectWrite::*,
+            Imaging::{
+                CLSID_WICImagingFactory, GUID_WICPixelFormat32bppPBGRA, IWICImagingFactory,
+                WICConvertBitmapSource,
+            },
+        },
+        System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
     },
     core::{HSTRING, Result, w},
 };
@@ -18,6 +27,88 @@ pub struct Painter {
     factory: IDWriteFactory,
     cache: HashMap<TextKey, IDWriteTextLayout>,
     brush: ID2D1SolidColorBrush,
+    highlights: std::cell::OnceCell<Option<Highlights>>,
+    logo: Option<ID2D1Bitmap1>,
+}
+
+fn text_format(
+    factory: &IDWriteFactory,
+    font: &str,
+    size: f32,
+    bold: bool,
+) -> Result<IDWriteTextFormat> {
+    // SAFETY: DirectWrite copies the font and locale during creation.
+    unsafe {
+        let format = factory.CreateTextFormat(
+            &HSTRING::from(font),
+            None,
+            if bold {
+                DWRITE_FONT_WEIGHT_SEMI_BOLD
+            } else {
+                DWRITE_FONT_WEIGHT_NORMAL
+            },
+            DWRITE_FONT_STYLE_NORMAL,
+            DWRITE_FONT_STRETCH_NORMAL,
+            size,
+            w!("en-us"),
+        )?;
+        format.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+        Ok(format)
+    }
+}
+
+/// Use the same typeface and weight as drawing, without ellipsis or a GPU surface.
+pub(super) fn layout(ui: &mut Ui, width: f32, height: f32) {
+    let font = ui.a.value(Key::Font);
+    let factory = std::cell::OnceCell::new();
+    let mut format = None;
+    ui.layout_with_text(width, height, &mut |text, size| {
+        // SAFETY: the shared factory is acquired lazily on the UI thread.
+        // The layout copies the UTF-16 input and writes into a local metrics record.
+        unsafe {
+            let factory: &IDWriteFactory = factory
+                .get_or_init(|| DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok())
+                .as_ref()?;
+            if !matches!(format, Some((em, _)) if em == size) {
+                format = Some((size, text_format(factory, font, size, true).ok()?));
+            }
+            let wide: Vec<_> = text.encode_utf16().collect();
+            let line = factory
+                .CreateTextLayout(&wide, &format.as_ref()?.1, 4096., 32.)
+                .ok()?;
+            let mut metrics = DWRITE_TEXT_METRICS::default();
+            line.GetMetrics(&mut metrics).ok()?;
+            Some(metrics.width)
+        }
+    });
+}
+
+#[test]
+fn picker_uses_shaped_glyph_widths() {
+    let mut ui = Ui::new(Appearance::fresh(), Policy::default());
+    ui.stage = Stage::Playing;
+    let mut width = |label: &str| {
+        ui.files = vec![label.to_owned()];
+        ui.open(Menu::Playlist, Rect::default(), false);
+        layout(&mut ui, 900., 480.);
+        let width = ui.frame.panels.last().unwrap().bounds.w;
+        ui.dismiss();
+        width
+    };
+    assert!(width("WWWWWWWWWWWW.mkv") > width("iiiiiiiiiiii.mkv") + 40.);
+}
+
+fn load_logo(dc: &ID2D1DeviceContext) -> Result<ID2D1Bitmap1> {
+    // SAFETY: the STA is live. LoadImage returns a private icon from our own
+    // executable. WIC copies its pixels before we release it, even on error.
+    unsafe {
+        let factory: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let icon = super::window::Icon::load(super::window::APP_ICON, 128)?;
+        let bitmap = factory.CreateBitmapFromHICON(icon.0)?;
+        let source = WICConvertBitmapSource(&GUID_WICPixelFormat32bppPBGRA, &bitmap)?;
+        dc.CreateBitmapFromWicBitmap(&source, None)
+    }
 }
 fn color(rgb: u32, alpha: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
@@ -43,6 +134,10 @@ impl Painter {
                 factory: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?,
                 cache: HashMap::new(),
                 brush: dc.CreateSolidColorBrush(&color(0, 1.), None)?,
+                highlights: Default::default(),
+                logo: load_logo(dc)
+                    .inspect_err(|error| eprintln!("event=logo_unavailable error={error:?}"))
+                    .ok(),
             })
         }
     }
@@ -64,6 +159,8 @@ impl Painter {
             feedback,
             a: &u.a,
             c: Palette::new(&u.a, u.policy),
+            glass_feedback: !u.policy.battery
+                && u.policy.material(&u.a, p.kind == Kind::Popup) != Material::Solid,
         };
         canvas.background(p);
         for n in &p.nodes {
@@ -78,6 +175,7 @@ struct Canvas<'a> {
     feedback: &'a Feedback,
     a: &'a Appearance,
     c: Palette,
+    glass_feedback: bool,
 }
 impl Canvas<'_> {
     fn shape(&self, r: Rect, rad: f32, rgb: u32, alpha: f32, line: f32) {
@@ -150,20 +248,7 @@ impl Canvas<'_> {
             let layout = if let Some(layout) = painter.cache.get(&key) {
                 layout
             } else {
-                let f = painter.factory.CreateTextFormat(
-                    &HSTRING::from(font),
-                    None,
-                    if bold {
-                        DWRITE_FONT_WEIGHT_SEMI_BOLD
-                    } else {
-                        DWRITE_FONT_WEIGHT_NORMAL
-                    },
-                    DWRITE_FONT_STYLE_NORMAL,
-                    DWRITE_FONT_STRETCH_NORMAL,
-                    size,
-                    w!("en-us"),
-                )?;
-                f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+                let f = text_format(&painter.factory, font, size, bold)?;
                 f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
                 f.SetTextAlignment(align)?;
                 if !icon {
@@ -320,14 +405,10 @@ impl Canvas<'_> {
             let close = n.action == Some(Action::Close);
             let emphasis = hot.max(down);
             let tile = Rect::new(r.x + 2., r.y + 2., r.w - 4., r.h - 4.);
-            if emphasis > 0. {
-                self.shape(
-                    tile,
-                    5.,
-                    if close { 0xc42b1c } else { c.text },
-                    emphasis * if close { 0.96 } else { 0.11 } + down * 0.04,
-                    0.,
-                );
+            if close && emphasis > 0. {
+                self.shape(tile, 5., 0xc42b1c, emphasis * 0.96 + down * 0.04, 0.);
+            } else {
+                self.highlight(tile, 5., hot, down, 0.);
             }
             if focus {
                 self.shape(tile, 5., c.focus, 1., 1.4);
@@ -347,19 +428,7 @@ impl Canvas<'_> {
         }
         let wide = a.wide() && kind == Kind::Transport;
         let liquid = wide || a.liquid() && kind == Kind::Transport;
-        let menu_button = liquid
-            && u.popup.as_ref().is_some_and(|p| {
-                matches!(
-                    (p.menu, n.action),
-                    (Menu::Audio, Some(Action::Button(Button::Audio)))
-                        | (Menu::Subtitles, Some(Action::Button(Button::Subtitles)))
-                        | (Menu::Speed, Some(Action::Button(Button::Speed)))
-                        | (Menu::More, Some(Action::Button(Button::More)))
-                )
-            });
-        if menu_button {
-            self.shape(r.inset(-1.), 9., c.accent, 0.38, 0.)
-        }
+        let open = self.feedback.weight(n.action, 3);
         let primary = (kind == Kind::Transport && n.action == Some(Button::Play.into()))
             || matches!(n.face, Face::Pill(true));
         let filled = a.get(Key::Icons) == 2;
@@ -378,30 +447,23 @@ impl Canvas<'_> {
             } else {
                 self.shape(r, radius, c.accent, 1., 0.)
             }
-        } else if n.selected && !matches!(n.face, Face::Track)
-            || matches!(n.face, Face::Pill(false))
-            || filled && matches!(n.face, Face::Icon(_))
-        {
-            self.shape(
-                r.inset(1.),
-                radius,
-                if n.selected { c.selected } else { c.text },
-                0.11,
-                0.,
-            )
+        } else if matches!(n.face, Face::Pill(false)) || filled && matches!(n.face, Face::Icon(_)) {
+            self.shape(r.inset(1.), radius, c.text, 0.11, 0.)
         }
-        if (hot > 0. || down > 0.) && !matches!(n.face, Face::Slider(..)) {
-            self.shape(
-                r.inset(1.),
+        if !matches!(n.face, Face::Slider(..)) {
+            let focused = if kind == Kind::Popup {
+                self.feedback.weight(n.action, 1)
+            } else {
+                0.
+            };
+            let selected = open.max(if n.selected { 0.55 } else { 0. });
+            self.highlight(
+                r.inset(1. - open),
                 radius,
-                if down > 0. { c.pressed } else { c.hover },
-                0.14 * hot + 0.14 * down,
-                0.,
-            )
-        }
-        let selection = self.feedback.weight(n.action, 1);
-        if selection > 0. && kind == Kind::Popup {
-            self.shape(r.inset(1.), radius, c.selected, 0.08 * selection, 0.)
+                hot.max(focused * 0.7),
+                down,
+                selected,
+            );
         }
         if focus {
             self.shape(r.inset(1.), radius, c.focus, 1., 1.8)
@@ -413,17 +475,31 @@ impl Canvas<'_> {
         };
         match &n.face {
             Face::Settings(_) => {}
-            Face::CaptionLogo => {
-                self.shape(
-                    Rect::new(r.x + 2., r.y + (r.h - 16.) * 0.5, 16., 16.),
-                    8.,
-                    c.accent,
-                    1.,
-                    1.1,
+            Face::CaptionLogo | Face::Brand => {
+                let side = r.w.min(r.h);
+                let Some(logo) = &self.painter.logo else {
+                    return self.text(r, "\u{e768}", side * 0.6, c.accent, true, true);
+                };
+                let target = Rect::new(
+                    r.x + (r.w - side) * 0.5,
+                    r.y + (r.h - side) * 0.5,
+                    side,
+                    side,
                 );
-                self.text(r, "\u{e768}", 8.5, c.accent, true, true)?
+                // SAFETY: cached bitmap belongs to this UI device and draw scope.
+                unsafe {
+                    self.dc.DrawBitmap(
+                        logo,
+                        Some(&rect(target)),
+                        1.,
+                        D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
+                        None,
+                        None,
+                    );
+                }
             }
             Face::Speed => self.text(r, &n.label, 13., fg, true, true)?,
+            Face::PlaylistIcon => self.media_icon(r, Some(Button::Playlist.into()), fg)?,
             Face::Divider => self.shape(r, 0., c.border, 0.29, 0.),
             Face::Badge => {
                 self.shape(r, 4., c.shadow, 0.15, 0.);
@@ -436,30 +512,15 @@ impl Canvas<'_> {
                     self.text(radio, "\u{e713}", 17., fg, true, false)?
                 } else {
                     self.radio(radio, n.selected);
-                    if n.selected {
-                        self.text(
-                            Rect::new(r.x + r.w - 30., r.y, 26., r.h),
-                            "\u{e73e}",
-                            15.,
-                            fg,
-                            true,
-                            true,
-                        )?
-                    }
                 }
                 self.text(
-                    Rect::new(r.x + 48., r.y, r.w - 80., r.h),
+                    Rect::new(r.x + 48., r.y, r.w - 60., r.h),
                     &n.label,
                     sz,
                     fg,
                     false,
                     true,
                 )?
-            }
-            Face::Brand => {
-                self.shape(r.inset(3.), 16., c.accent, 0.09, 0.);
-                self.shape(r.inset(3.), 16., c.accent, 0.85, 1.6);
-                self.text(r, "\u{e768}", 24., c.accent, true, true)?
             }
             Face::Chapter => self.aligned_text(
                 r,

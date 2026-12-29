@@ -354,43 +354,79 @@ impl Ui {
         }
         Some(p)
     }
-    pub(super) fn track_picker(
+    pub(super) fn media_picker(
         &mut self,
         w: f32,
         h: f32,
-        title: &str,
-        rows: Vec<Row>,
+        measure: &mut dyn FnMut(&str, f32) -> Option<f32>,
     ) -> Option<Panel> {
-        let pop = self.popup.as_mut()?;
-        let trigger = if pop.menu == Menu::Audio {
-            Button::Audio
-        } else {
-            Button::Subtitles
+        let pop = self.popup.as_ref()?;
+        let (trigger, glyph) = match pop.menu {
+            Menu::Audio => (Button::Audio, Face::Icon('\u{e7f6}')),
+            Menu::Subtitles => (Button::Subtitles, Face::Icon('\u{e8bd}')),
+            Menu::Playlist => (Button::Playlist, Face::PlaylistIcon),
+            _ => return None,
         };
         let anchor = self
             .frame
             .node(trigger.into())
             .map_or(pop.anchor, |n| n.rect);
-        let width = (w - 24.).min(366.);
-        let max_h = h - if self.a.on(Key::Chrome) && !self.fullscreen {
-            58.
+        let min_y = if self.a.on(Key::Chrome) && !self.fullscreen {
+            CAPTION_HEIGHT + 12.
         } else {
-            24.
+            12.
         };
-        let count = (((max_h - 72.) / 32.) as usize)
-            .clamp(1, 10)
-            .min(rows.len());
-        pop.scroll = pop.scroll.min(rows.len() - count);
-        let height = 68. + count as f32 * 32.;
-        let top = self
+        let bottom = self
             .frame
             .panels
             .iter()
             .find(|p| p.kind == Kind::Transport)
-            .map_or(anchor.y, |p| p.bounds.y);
+            .map_or(h - 12., |p| p.bounds.y - 18.);
+        // Even a compact viewport needs room for Off and the first subtitle.
+        let minimum = if h - min_y >= 144. { 2 } else { 1 };
+        let capacity = (((bottom - min_y - 68.) / 32.) as usize).clamp(minimum, 10);
+        let (title, rows, total) = self.menu_page(pop.menu, pop.scroll, capacity);
+        let count = rows.len();
+        let pop = self.popup.as_mut()?;
+        pop.anchor = anchor;
+        pop.scroll = pop.scroll.min(total - count);
+        let font = self.a.value(Key::Font);
+        let size = self.a.number(Key::Text);
+        let start = pop.scroll;
+        let previous = pop
+            .measured
+            .as_ref()
+            .filter(|p| p.font == font && p.size == size);
+        let preferred = if let Some(p) = previous.filter(|p| p.start == start && p.count == count) {
+            p.width
+        } else {
+            // Labels begin 58 units from the left. Keep 22 on the right for
+            // breathing room and the scrollbar, plus rounding for fractional glyphs.
+            let mut width_of = |text: &str, em: f32| {
+                measure(text, em).unwrap_or_else(|| text.chars().count() as f32 * em * 0.6)
+            };
+            let longest = rows
+                .iter()
+                .map(|row| width_of(&row.0, size))
+                .fold(0., f32::max);
+            let width = (longest.max(width_of(title, 15.)).ceil() + 80.)
+                .max(160.)
+                // Don't shrink the click target under the pointer while scrolling.
+                .max(previous.map_or(0., |p| p.width));
+            pop.measured = Some(PickerSize {
+                start,
+                count,
+                font,
+                size,
+                width,
+            });
+            width
+        };
+        let width = preferred.min(560.).min(w - 24.);
+        let height = 68. + count as f32 * 32.;
         let r = Rect::new(
-            (anchor.x + anchor.w / 2. + 118. - width / 2.).clamp(12., (w - width - 12.).max(12.)),
-            (top - height - 18.).max(h - max_h - 12.),
+            (anchor.x + anchor.w / 2. - width / 2.).clamp(12., (w - width - 12.).max(12.)),
+            (bottom - height).max(min_y),
             width,
             height,
         );
@@ -401,28 +437,13 @@ impl Ui {
             kind: Kind::Popup,
             nodes: vec![],
         };
-        p.add(
-            Rect::new(r.x + 18., r.y + 10., 28., 30.),
-            "",
-            Face::Icon(if pop.menu == Menu::Audio {
-                '\u{e7f6}'
-            } else {
-                '\u{e8bd}'
-            }),
-            None,
-        );
+        p.add(Rect::new(r.x + 18., r.y + 10., 28., 30.), "", glyph, None);
         p.text(
-            Rect::new(r.x + 58., r.y + 9., width - 116., 32.),
+            Rect::new(r.x + 58., r.y + 9., width - 78., 32.),
             title,
             15.,
             false,
             true,
-        );
-        p.add(
-            Rect::new(r.x + width - 44., r.y + 8., 34., 32.),
-            "Close",
-            Face::Icon('\u{e8bb}'),
-            Some(Action::CloseMenu),
         );
         p.add(
             Rect::new(r.x + 14., r.y + 47., width - 28., 1.),
@@ -430,10 +451,7 @@ impl Ui {
             Face::Divider,
             None,
         );
-        let total = rows.len();
-        for (i, Row(label, _, act, selected)) in
-            rows.into_iter().skip(pop.scroll).take(count).enumerate()
-        {
+        for (i, Row(label, _, act, selected)) in rows.into_iter().enumerate() {
             let footer = act == Some(Action::Menu(Menu::Output));
             let y = r.y + 53. + i as f32 * 32.;
             if footer {

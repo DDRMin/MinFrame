@@ -21,11 +21,34 @@ use windows::{
 };
 use windows_numerics::Matrix3x2;
 
+// Hover, keyboard focus, press and the button owning the open popup.
+type States = [Option<Action>; 4];
+
+fn interactions(p: &Panel, u: &Ui) -> States {
+    if let Some(pop) = &u.popup
+        && p.kind != Kind::Popup
+    {
+        let trigger = p
+            .nodes
+            .iter()
+            .filter_map(|n| n.action)
+            .find(|action| action.menu() == Some(pop.menu));
+        return [None, None, None, trigger];
+    }
+    [
+        u.hover.filter(|_| u.a.on(Key::Hover)),
+        u.focus,
+        u.pressed,
+        None,
+    ]
+    .map(|a| a.filter(|v| p.nodes.iter().any(|n| n.action == Some(*v))))
+}
+
 /// Interpolate just the current interaction. No ticks after the trailing edge.
 #[derive(Default)]
 pub struct Feedback {
-    previous: [Option<Action>; 3],
-    current: [Option<Action>; 3],
+    previous: States,
+    current: States,
     amount: f32,
     pub pause: f32,
 }
@@ -49,7 +72,7 @@ struct Layer {
     scale: f32,
     style: Appearance,
     palette: Palette,
-    states: [Option<Action>; 3],
+    states: States,
     motion: bool,
     reveal: Reveal,
     preview: Option<Material>,
@@ -160,7 +183,7 @@ impl Layer {
                 style: u.a.clone(),
                 scale: s,
                 palette: Palette::new(&u.a, u.policy),
-                states: [None; 3],
+                states: States::default(),
                 preview: (u.playing()
                     && !u.policy.no_blur
                     && u.dashboard()
@@ -283,12 +306,7 @@ impl Overlay {
                     && l.style.get(Key::Lens) == u.a.get(Key::Lens)
                     && l.exit.is_none()
             });
-            let states = if u.popup.is_some() && p.kind != Kind::Popup {
-                [None; 3]
-            } else {
-                [u.hover, u.focus, u.pressed]
-            }
-            .map(|a| a.filter(|v| p.nodes.iter().any(|n| n.action == Some(*v))));
+            let states = interactions(p, u);
             let palette = Palette::new(&u.a, u.policy);
             let mut layer = if let Some(mut l) = stable {
                 let motion = u.policy.duration(&u.a, 100) != 0;
@@ -428,5 +446,39 @@ impl Overlay {
             }
         }
         Ok(next)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paused_transport_highlights_the_open_picker_independently_of_hover() {
+        let mut ui = Ui::new(Appearance::default(), Policy::default());
+        ui.stage = Stage::Paused;
+        ui.a.set(Key::Layout, 4);
+        ui.layout(1000., 500.);
+        let panel = ui
+            .frame
+            .panels
+            .iter()
+            .find(|p| p.kind == Kind::Transport)
+            .expect("wide transport")
+            .clone();
+        let audio = Some(Button::Audio.into());
+        let subtitles = Some(Button::Subtitles.into());
+        ui.hover = audio;
+        assert_eq!(interactions(&panel, &ui), [audio, None, None, None]);
+        ui.a.set(Key::Hover, 0);
+        ui.pressed = audio;
+        assert_eq!(interactions(&panel, &ui), [None, None, audio, None]);
+        ui.pressed = None;
+        ui.open(Menu::Audio, Rect::default(), false);
+        assert_eq!(interactions(&panel, &ui), [None, None, None, audio]);
+        ui.open(Menu::Subtitles, Rect::default(), true);
+        assert_eq!(interactions(&panel, &ui), [None, None, None, subtitles]);
+        ui.dismiss();
+        assert_eq!(interactions(&panel, &ui), [None; 4]);
     }
 }

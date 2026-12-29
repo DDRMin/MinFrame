@@ -19,6 +19,12 @@ Use PowerShell from the project root with stable Rust MSVC x64, MSVC Build Tools
 
 Choose Open file, open a folder, drop local media onto the window or pass quoted local paths at launch. Use **Ctrl+O** to replace the playlist. **Ctrl+,** opens Appearance. Fresh installs use Liquid Glass, Wide controls and the custom title bar. With an existing profile, select **Liquid Glass** and **Wide** for the chapter timeline and centered skip controls. **Floating** keeps the earlier ring around Play. Right-click or press the Menu key for tracks, chapters, output selection, frame export and more. **F9** recovers hidden controls. Changes to [appearance](docs/APPEARANCE.md) persist separately from playback profiles.
 
+Open a single video to build a playlist from related videos in its folder. MinFrame recognizes names such as `Show S01E02`, `Show 1x02`, `Lesson - 02` and `Film - Intro`. Playback starts on the file you chose and continues in episode order. Open **Playlist** to jump to an earlier or later file. Explicit multi-file selections keep their order. Discovery skips folders with more than 4,096 entries.
+
+Playlist, Audio and Subtitles open above the controls. The filled radio button marks the current file or track. Choose a row, press Esc or click outside to dismiss the popup.
+
+The Windows taskbar button shows a play or pause badge and progress through the current file, including while minimized. The bar clears between files and when playback stops. Files without a known duration show just the badge.
+
 ![Liquid player running a generated test pattern](benchmarks/ui/screenshots/liquid-revision.png)
 
 [More screenshots](benchmarks/ui/screenshots/) · [Native UI](docs/PHASE4.md) · [Live glass and measurements](docs/PHASE5.md)
