@@ -26,6 +26,8 @@ MinFrame by DDRMin is a standalone native media player for Windows 11. The execu
 
 Read [ADR 004](docs/decisions/004-overlay.md) and [UI architecture](docs/UI-ARCHITECTURE.md) before changing composition or input. Preserve fixed keyboard recovery, bounded inert appearance presets, independent video-only screenshots and a real motion-off path. Profile hidden, opaque and glass states separately. Keep desktop tests isolated from user settings and preserve the Phase 3 reference data.
 
+Read [ADR 005](docs/decisions/005-shortcuts.md) and [Shortcuts](docs/SHORTCUTS.md) before changing commands. Keep stable IDs and context precedence in player-core. Reserve F9 and Shift+F9 for recovery, preserve explicit unassignments and derive shortcut hints from the active profile. Keep libmpv bindings off. Test live edits with isolated preferences and target only the test player during desktop input.
+
 ## Verification and continuity
 
 Run `scripts/environment.ps1` when the toolchain changes and `scripts/build.ps1` after changes. Require rustfmt, workspace check, Clippy across all targets with warnings denied, tests, debug and release builds and PE checks. Keep hardware tests separate. Run `scripts/smoke.ps1` for playback changes where possible. Test command validation, state transitions, configs, discovery, malformed or incompatible DLLs, cleanup and error paths. Record actual conditions, regressions, untested cases and blockers in docs/STATUS.md. Keep docs/DEPENDENCIES.md, docs/ENVIRONMENT.md and docs/BENCHMARKING.md current. Document significant choices, evidence and alternatives in docs/decisions before superseding an ADR. Never report unrun tests or estimated benchmarks as verified.

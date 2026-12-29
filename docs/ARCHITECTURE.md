@@ -23,6 +23,10 @@ The core forbids unsafe Rust. It embeds typed TOML profiles and parses the selec
 
 The UI thread owns the HWND, COM apartment, client and visual tree. A libmpv wakeup on a foreign thread posts a value-only message. No client calls occur inside that callback. The blocking GetMessage loop drains zero-timeout events to NONE, including after EOF. mpv event memory expires at the next wait. The player observes drop counters and copies the last readable values. At most one asynchronous keyboard seek is outstanding. Other controls and diagnostic readbacks are synchronous. The opt-in diagnostic timer is 1 Hz and has no role in presentation. No additional application worker is required.
 
+## Local input
+
+[ADR 005](decisions/005-shortcuts.md) gives player-core ownership of the command catalogue, chord index, profile validation, repeat rules and focused navigation. The frontend translates queued Windows events and routes them through one activation path. A shortcut can select a closed typed command, never arbitrary engine input. Playback speed uses integer percentages from 25 to 400. File picks still pass through local media validation. The diagnostic rebuild and snapshot are test messages accepted only with diagnostics enabled. [Keyboard and mouse reference](SHORTCUTS.md).
+
 ## Presentation
 
 ```text

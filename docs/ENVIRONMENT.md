@@ -1,5 +1,9 @@
 # Local audit · 2026-12-27
 
+## Native input qualification · 2026-12-29
+
+The installed 64-bit PotPlayer history identifies 261021. Its DLL reports 1.7.23172.0. Only shipped English menu labels, history and version metadata were read for comparison. No configuration was reset. Release tests used 2880×1800 at 120 Hz, 175% scale, 10 bpc and SDR. The Rust toolchain, dependency set and drivers are unchanged. See [input verification](BENCHMARKING.md#shortcut-verification).
+
 ## UI qualification · 2026-12-28
 
 The icon build uses `x64/rc.exe` from the Windows SDK. Set `WindowsSdkDir` to the SDK root for a nonstandard installation. The default search starts at `Windows Kits/10` under Program Files (x86). The tested SDK included `10.0.28000.0`.

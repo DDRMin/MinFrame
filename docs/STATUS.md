@@ -1,5 +1,15 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Local shortcuts and mouse controls · 2026-12-29
+
+[Keyboard shortcuts](SHORTCUTS.md) and [ADR 005](decisions/005-shortcuts.md) supersede historical input instructions below. Open Settings with F5, or the editor with Shift+F9. The 96 registered actions share the existing typed UI dispatcher. F9 restores controls. Explicit old assignments migrate. Windowed Escape no longer quits, and reconstruction is reserved for diagnostics.
+
+The locked MSVC x64 build passed formatting, workspace check, Clippy with denied warnings, 49 Rust tests, debug and release builds, AMD64 PE32+ and library checks. The isolated native suite exercised real keyboard input, menu focus, text isolation, recording, conflict cancellation and replacement, individual removal, a live Ctrl+Shift+P remap, wheel routing, named presets, TOML export and import, restart and malformed preferences. The indexed test went from 2.52 s to 3.0 s then 2.0 s. A source with only an initial keyframe stayed near the previous position on forward seek. Capture inspection at 175% SDR found and corrected a duplicate focus ring and long binding summaries. One test lost foreground and stopped safely. All four shortcut scenarios passed on rerun.
+
+The desktop checks included 16 UI scenarios, native file and preset dialogs, track selection, both screenshot paths, UI Automation transport, a paused rebuild and 720p smoke. During development all ten matrix clips reached EOF with zero reported renderer and decoder drops. Four VP9 control and recovery runs passed. Four HEVC 4K60 menu trials recorded zero drops and median open dispatch through commit of 1.973 ms with motion and 1.946 ms without, eight opens each. Those trials preceded the final move of focus navigation into the core. Results exclude scanout and do not establish unchanged idle cost.
+
+The existing swap-chain output-query diagnostic and Matroska index warning remain. Real AltGr and alternate layouts, dedicated media devices, physical high contrast and HDR, screen readers, IME, extended mouse hardware, sustained latency and idle power need qualification. Global hotkeys and SMTC remain out of scope. See [compatibility differences](SHORTCUTS.md#compatibility-evidence).
+
 ## Liquid control highlights · 2026-12-29
 
 Paused release captures on the 175% SDR desktop showed [glass highlights](GLASS-RENDERING.md#control-highlights) on Audio and Subtitles. Audio stayed tinted while the pointer hovered a different track, then cleared on dismissal. The x64 build gate passed with 39 Rust tests. All 16 isolated desktop scenarios, native dialogs, track selection, screenshot export and UI Automation passed. The 720p smoke test reported zero renderer and decoder drops.

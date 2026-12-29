@@ -4,6 +4,12 @@ Record whether Explorer has created the taskbar button during hidden and minimiz
 
 Single-video launches now include a bounded sibling scan when the filename suggests a series. Use a dedicated folder with one fixture for isolated startup measurements. Smoke, recovery, idle and memory probes keep their exact input list. The series scenario in `python scripts/ui_test.py --no-capture` uses isolated copies of the synthetic AVC clip to check startup selection and automatic advancement.
 
+## Shortcut verification
+
+Run the x64 build gate and stage the reviewed engine. With the synthetic AVC fixture available, run `python scripts/ui_shortcuts.py` on an unobscured interactive desktop. It uses disposable LOCALAPPDATA, a generated one-keyframe-per-second clip and a foreground-checked SendInput sequence. It may activate the test caption with a click and restores the cursor. Leave the desktop free during the run. A lost foreground or obstructed capture aborts the test. Inspect `target/bench/shortcut-list.png`, `shortcut-record.png` and `shortcut-conflict.png`. Check `ui-shortcuts*.log` for control errors.
+
+Run `python scripts/keys.py`, `python scripts/ui_test.py --no-capture`, `python scripts/ui_dialogs.py`, the ignored accessibility test and `scripts/smoke.ps1`. The reconstruction and sample messages in diagnostic tests are private WM_APP events. Use `python scripts/ui_latency.py` to measure menu dispatch through commit during 4K60. Its timings exclude composition and scanout. Compare dropped frames independently. Do not infer idle CPU or power changes from dispatch times.
+
 ## Wide controls
 
 Run `scripts/ui_bench.ps1 -Wide -Runs 2` and `python scripts/ui_summary.py --wide` after generating the AVC fixture. The comparison uses two visible runs per material in reverse order on the second pass. Both use Wide, the custom title bar, 100% UI scale and isolated settings. The report includes the saved preui1 and preui2 reference trials from Phase 3. Those trials used an earlier build, a shorter client area and native chrome. Only the two Wide rows share the same geometry. Process counters exclude the compositor. See [the results](PHASE5.md#wide-controls) and [the matrix](../benchmarks/ui/wide-matrix.csv).

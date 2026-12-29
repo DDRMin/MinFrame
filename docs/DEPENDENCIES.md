@@ -1,5 +1,7 @@
 # Dependencies and release gate
 
+The [input system](SHORTCUTS.md) reuses windows-rs, serde, TOML and the existing pinned libmpv command API. PotPlayer is a documentation reference only. No PotPlayer code, binaries, settings or assets are required.
+
 ## Native interface
 
 The Windows SDK x64 resource compiler embeds the [app icon](ASSETS.md) during the build. The runtime uses Windows Imaging Component to convert the embedded icon to premultiplied BGRA for Direct2D. No image decoder or other DLL was added to the package.

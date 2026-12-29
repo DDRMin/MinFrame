@@ -4,7 +4,7 @@
 
 ## Using the player
 
-Launch minframe.exe, drop a file or press Ctrl+O. Right-click or press Menu for playback actions. Use Ctrl+comma for settings. Choose a category, then click or use Left and Right to change values. The player itself is the preview. Changes persist immediately. F9 restores Auto visibility. F11 toggles fullscreen. New installations use Wide, Liquid Glass and a custom title bar. Native and auto-hiding title modes are also available. Earlier measurements and captures are retained for comparison.
+Launch minframe.exe, drop a file or press Ctrl+O. Right-click or press Menu for playback actions. Use F5 for [settings and shortcuts](SHORTCUTS.md). Choose a category, then click or use Left and Right to change values. The player itself is the preview. Changes persist immediately. F9 restores Auto visibility. Enter toggles fullscreen by default. New installations use Wide, Liquid Glass and a custom title bar. Native and auto-hiding title modes are also available. Earlier measurements and captures are retained for comparison.
 
 Wide, Floating, Classic, Compact and Minimal share the same model, seek preview, chapter markers, cache endpoint when available, volume, tracks, output devices, speed and playlist. The More menu keeps secondary actions reachable. The settings pages cover theme, system or custom accent, transparency, blur, Liquid edge lens, shadow, borders, radius, fonts, order, sizes, independent scales, time format, pointer behavior, shortcuts, visibility, motion, contrast and presets. Battery Saver suppresses live filtering and limits animation. The video profile stays separate.
 

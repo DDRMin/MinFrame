@@ -4,7 +4,7 @@
 
 ## Scope
 
-The MSVC x64 release runs without file arguments and opens a local file, folder or drop. It exposes loading with Cancel after a delay, playback, pause, error/retry and interactive replay. CLI playlists still exit after the last EOF. The pinned engine is required even for an empty launch. Ctrl+O, Ctrl+comma, F9 and F11 remain fixed. See [controls](APPEARANCE.md). Desktop session initialization, directory scans, some property and track changes, frame saving and preference writes still run on the UI thread. Slow storage or device startup can block interaction.
+The MSVC x64 release runs without file arguments and opens a local file, folder or drop. It exposes loading with Cancel after a delay, playback, pause, error/retry and interactive replay. CLI playlists still exit after the last EOF. The pinned engine is required even for an empty launch. For current controls see [Shortcuts](SHORTCUTS.md). See [controls](APPEARANCE.md). Desktop session initialization, directory scans, some property and track changes, frame saving and preference writes still run on the UI thread. Slow storage or device startup can block interaction.
 
 The release keeps the independent opaque video path, adds native UI surfaces and composes regional SDR glass. There is no per-frame callback to redraw controls. A blocking message pump handles input, libmpv wakeups, visual invalidations and scoped timers. See [rendering](GLASS-RENDERING.md) and [resource costs](PHASE5.md).
 
