@@ -188,17 +188,6 @@ impl Frontend {
         } else {
             drawing::layout(u, width, height)
         }
-        // One request per change, including a fresh session after device recovery.
-        // A rejected position must not interrupt playback or retry on every progress tick.
-        let position = u.subtitle_position(height);
-        if !minimized && session.requested_sub_pos != position {
-            session.requested_sub_pos = position;
-            if let Err(e) = session.player.set_subtitle_position(position) {
-                eprintln!("event=subtitle_position_failed percent={position} error={e:?}");
-            } else if self.diagnostics {
-                eprintln!("event=subtitle_position percent={position}");
-            }
-        }
         if self.cursor_active && (!u.fullscreen || u.controls() || minimized) {
             Self::cancel(w, CURSOR);
             self.cursor_active = false;
@@ -230,7 +219,7 @@ impl Frontend {
             }
             self.hide = hide
         }
-        let result = self.overlay.render(&session.view, u, s);
+        let result = self.overlay.render(&session.view, u, size, s);
         let delay = match result {
             Ok(v) => v,
             Err(e) => {
@@ -239,9 +228,21 @@ impl Frontend {
                 self.failed = true;
                 u.policy.no_blur = true;
                 drawing::layout(u, width, height);
-                self.overlay.render(&session.view, u, s)?
+                self.overlay.render(&session.view, u, size, s)?
             }
         };
+        // One request per change, including a fresh session after device recovery.
+        // A rejected position must not interrupt playback or retry on every progress tick.
+        let position = u.subtitle_position(height);
+        if !minimized && session.requested_sub_pos != position && !self.overlay.transport_exiting()
+        {
+            session.requested_sub_pos = position;
+            if let Err(e) = session.player.set_subtitle_position(position) {
+                eprintln!("event=subtitle_position_failed percent={position} error={e:?}");
+            } else if self.diagnostics {
+                eprintln!("event=subtitle_position percent={position}");
+            }
+        }
         if let Some(ms) = delay {
             w.timer(EXIT, ms)?
         } else {

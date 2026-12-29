@@ -56,7 +56,7 @@ impl Ui {
         measure: &mut dyn FnMut(&str, f32) -> Option<f32>,
     ) {
         self.frame.panels.clear();
-        self.transport_area = Rect::default();
+        self.wake_strip = Rect::default();
         if !w.is_finite() || !h.is_finite() || w < 200. || h < 145. {
             return;
         }
@@ -64,16 +64,17 @@ impl Ui {
         if !dashboard {
             if self.playing() {
                 let liquid = self.liquid_bounds(w, h);
-                self.transport_area = liquid.map_or_else(|| self.transport_bounds(w, h), |v| v.0);
+                let bounds = liquid.map_or_else(|| self.transport_bounds(w, h), |v| v.0);
+                self.wake_strip = Rect::new(0., bounds.y, w, h - bounds.y);
                 if self.controls() {
                     let bar = match liquid {
                         Some((bounds, roomy)) => self.liquid_bar(bounds, roomy),
-                        None => self.transport(self.transport_area),
+                        None => self.transport(bounds),
                     };
                     self.frame.panels.push(bar);
                     if self.fullscreen
                         && self.popup.is_none()
-                        && self.transport_area.contains(self.pointer)
+                        && self.wake_strip.contains(self.pointer)
                     {
                         self.hover = self.frame.hit(self.pointer);
                     }

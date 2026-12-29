@@ -10,9 +10,11 @@ Changes apply immediately. The file is `%LOCALAPPDATA%\MinFrame\appearance.toml`
 
 ## Fullscreen controls
 
-With Controls set to Auto, entering fullscreen during playback hides the bar. Move the pointer over the bar's usual area to show it. Leaving that area hides it immediately. Pausing keeps the bar visible. Resuming clears it unless you are hovering, dragging, using a menu or keeping keyboard focus on the controls. Playback shortcuts such as M and the arrow keys show it for the configured hide delay. F9 restores Auto and focuses the controls.
+Choose **F5 → Window & visibility → Playback bar**. **Auto-hide** and **Always show** apply to both windowed and fullscreen playback. The Auto-hide playback bar switch in Appearance changes the same preference. Hidden and Cinema remain available in Window & visibility. F9 restores Auto-hide and focuses the controls.
 
-While the fullscreen bar is visible, MinFrame raises bottom-aligned dialogue to clear it. The original position returns when the bar hides or you leave fullscreen. Alt+Up, Alt+Down and Alt+Home adjust the underlying position. Hardcoded subtitles are part of the picture. Explicitly positioned ASS artwork may also stay in place.
+In fullscreen with Auto-hide, move the pointer anywhere from the top of the bar to the bottom of the screen, including either bottom corner. Moving above that strip starts a short slide and fade immediately. Moving back reverses it. Pausing, dragging, menus and keyboard focus keep the controls visible. Playback shortcuts such as M and the arrow keys show them for the configured delay. Windowed playback uses the wake region and hide delay.
+
+In both modes, MinFrame raises bottom-aligned dialogue as needed to clear the bar until it finishes hiding. Alt+Up, Alt+Down and Alt+Home adjust the underlying position, which returns when the bar disappears. Hardcoded subtitles are part of the picture. Explicitly positioned ASS artwork may also stay in place.
 
 ## Version 1
 

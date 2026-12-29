@@ -84,7 +84,7 @@ choices! {
  Thumb:Timeline,"Handle size",1,["8","10","12","16"];
  Rounded:Timeline,"Track ends",1,["Square","Round"];
  Progress:Timeline,"Progress color",0,["Accent","Custom","Text"];
- Visibility:Behavior,"Controls",0,["Auto","Always","Hidden","Cinema"];
+ Visibility:Behavior,"Playback bar",0,["Auto-hide","Always show","Hidden","Cinema"];
  Timeout:Behavior,"Hide delay (s)",1,["1","3","5","8","12","2"];
  Paused:Behavior,"Show on pause",1,["Off","On"];
  Cursor:Behavior,"Hide cursor",1,["Off","On"];

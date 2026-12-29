@@ -14,7 +14,9 @@ Each panel has a visual group, optional effect branch, and its own ink surface. 
 
 ## Fullscreen subtitle clearance
 
-The layout pass computes transport bounds before deciding whether to build controls. The same rectangle drives fullscreen hover and subtitle clearance. The core keeps the user's subtitle position separately. While the bar is present it limits [mpv sub-pos](https://mpv.io/manual/master/#options-sub-pos) to the bar's top minus ten logical units, rounded up the screen to a whole percentage of viewport height. A higher user position stays higher. The dispatcher sends an absolute value only when the requested position changes within a session. Failure logs a diagnostic and leaves playback running.
+The layout pass computes transport bounds before deciding whether to build controls. Fullscreen hover spans the viewport width from the bar's top to the bottom edge. The extra space retains normal video gestures. Only visible controls provide button targets.
+
+Both windowed and fullscreen playback limit [mpv sub-pos](https://mpv.io/manual/master/#options-sub-pos) to the bar's top minus ten logical units, rounded up the screen to a whole percentage of viewport height. The core keeps a higher user position intact. The dispatcher holds the adjustment while the bar's outgoing visual remains attached, so a quick reversal avoids a second subtitle move. A change of viewport, scale or window mode discards obsolete outgoing geometry. The dispatcher sends an absolute value only when the requested position changes within a session. Failure logs a diagnostic and leaves playback running.
 
 This uses mpv's subtitle renderer and preserves the video rectangle. [libass line positioning](https://github.com/libass/libass/blob/master/libass/ass_render.c) applies to ordinary bottom-aligned dialogue. It leaves explicitly positioned graphics under script control.
 

@@ -157,7 +157,7 @@ fn hiding_deactivates_glass_and_drag_keeps_controls() {
     assert!(!u.controls());
 }
 #[test]
-fn fullscreen_hover_matches_the_rendered_transport() {
+fn fullscreen_hover_spans_the_width_from_transport_top_to_bottom_edge() {
     for layout in 0..Key::Layout.items().len() {
         let mut u = player();
         u.a = Appearance::fresh();
@@ -180,7 +180,17 @@ fn fullscreen_hover_matches_the_rendered_transport() {
             u.pointer = inside;
             u.layout(width, height);
             assert_eq!(u.frame.panels[0].bounds, r);
-            u.pointer = (r.x + r.w, r.y);
+            for point in [(0., r.y), (0., height - 0.1), (width - 0.1, height - 0.1)] {
+                u.pointer = point;
+                u.layout(width, height);
+                assert!(u.controls());
+                assert_eq!(u.frame.panels[0].bounds, r);
+                if !r.contains(point) {
+                    assert!(!u.frame.contains(point));
+                    assert_eq!(u.frame.hit(point), None);
+                }
+            }
+            u.pointer = (width, r.y);
             assert!(!u.controls());
             u.pressed = Some(Action::Seek);
             assert!(u.controls());
@@ -222,7 +232,41 @@ fn fullscreen_subtitles_restore_manual_position_without_drift() {
     assert!(u.subtitle_position(720.) < 100);
     u.set_fullscreen(false);
     u.layout(1280., 720.);
+    assert!(u.subtitle_position(720.) < 100);
+    u.stage = Stage::Playing;
+    u.visible = false;
+    u.layout(1280., 720.);
     assert_eq!(u.subtitle_position(720.), 100);
+}
+
+#[test]
+fn shared_bar_preference_survives_mode_changes_and_clears_windowed_subtitles() {
+    let mut u = player();
+    u.a = Appearance::fresh();
+    u.a.switch(Key::Visibility);
+    u.a = Appearance::decode(&u.a.encode().unwrap()).unwrap();
+    assert_eq!(u.a.value(Key::Visibility), "Always show");
+    u.adjust_subtitle_position(-2);
+    for full in [false, true, false] {
+        u.set_fullscreen(full);
+        u.visible = false;
+        for (w, h) in [(1280., 720.), (620., 340.), (300., 220.)] {
+            u.layout(w, h);
+            let bar = u
+                .frame
+                .panels
+                .iter()
+                .find(|p| p.kind == Kind::Transport)
+                .unwrap();
+            let baseline = f32::from(u.subtitle_position(h)) * h / 100.;
+            assert!(baseline <= bar.bounds.y - 10.);
+        }
+    }
+    u.a.switch(Key::Visibility);
+    assert_eq!(u.a.value(Key::Visibility), "Auto-hide");
+    u.layout(620., 340.);
+    assert!(!u.controls());
+    assert_eq!(u.subtitle_position(340.), 98);
 }
 
 #[test]

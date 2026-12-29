@@ -297,8 +297,8 @@ impl Ui {
             (
                 319.,
                 Visibility,
-                "Auto-hide Controls",
-                "Hide automatically during playback",
+                "Auto-hide playback bar",
+                "Windowed and fullscreen",
             ),
         ] {
             let on = if k == Visibility {

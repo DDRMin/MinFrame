@@ -238,8 +238,8 @@ pub struct Ui {
     pub hover: Option<Action>,
     pub pressed: Option<Action>,
     pub pointer: (f32, f32),
-    // Retain only the geometry while hidden, never interactive nodes.
-    transport_area: Rect,
+    // Hover also covers the gap below the controls. Only panel nodes accept input.
+    wake_strip: Rect,
     pub preview: Option<f32>,
     pub popup: Option<Popup>,
     pub frame: Frame,
@@ -271,7 +271,7 @@ impl Ui {
             hover: None,
             pressed: None,
             pointer: (-1., -1.),
-            transport_area: Rect::default(),
+            wake_strip: Rect::default(),
             preview: None,
             popup: None,
             frame: Frame::default(),
@@ -291,12 +291,11 @@ impl Ui {
         self.focus = None;
         self.show();
     }
-    /// Detect even a one-pixel crossing into the hidden bar, including its padding.
+    /// Bypass pointer jitter filtering even for a one-pixel crossing at the top edge.
     pub fn crosses_transport(&self, point: (f32, f32)) -> bool {
-        self.fullscreen
-            && self.transport_area.contains(point) != self.transport_area.contains(self.pointer)
+        self.fullscreen && self.wake_strip.contains(point) != self.wake_strip.contains(self.pointer)
     }
-    /// Adjust the user's baseline, never the temporary fullscreen position. Zero resets it.
+    /// Adjust the user's baseline, never the temporary bar clearance. Zero resets it.
     pub fn adjust_subtitle_position(&mut self, delta: i32) {
         self.subtitle_position = if delta == 0 {
             100
@@ -308,8 +307,7 @@ impl Ui {
     }
     /// Bound bottom-aligned subtitles by the displayed transport, in percent of viewport height.
     pub fn subtitle_position(&self, height: f32) -> u8 {
-        if self.fullscreen
-            && height > 0.
+        if height > 0.
             && let Some(bar) = self.frame.panels.iter().find(|p| p.kind == Kind::Transport)
         {
             // Leave room for outlines and shadows. Round toward the top of the screen.
@@ -323,7 +321,7 @@ impl Ui {
     }
     pub fn pinned(&self) -> bool {
         let hovering = if self.fullscreen {
-            self.transport_area.contains(self.pointer)
+            self.wake_strip.contains(self.pointer)
         } else {
             self.frame.contains(self.pointer)
         };

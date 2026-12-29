@@ -1,4 +1,4 @@
-//! Elapsed-time glyph motion and compositor-owned popup transitions.
+//! Elapsed-time glyph motion and compositor-owned panel transitions.
 use super::*;
 
 /// Sample on the UI thread only while the two contours are changing.
@@ -47,6 +47,13 @@ impl Morph {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Path {
+    Fade,
+    Slide(f32),
+    Popup(f32, f32, f32),
+}
+
 /// DWM runs the cubic. Retain its endpoints so a quick reversal starts
 /// at the interpolated position instead of snapping back to full opacity.
 #[derive(Clone, Copy)]
@@ -55,27 +62,27 @@ pub(super) struct Reveal {
     ms: u32,
     from: f32,
     to: f32,
-    origin: Option<(f32, f32, f32)>,
+    path: Path,
 }
 impl Reveal {
     pub(super) fn new(p: &Panel, u: &Ui, scale: f32) -> Self {
-        let origin = u
-            .popup
-            .as_ref()
-            .filter(|_| p.kind == Kind::Popup && !u.dashboard())
-            .map(|pop| {
+        let path = match (p.kind, &u.popup) {
+            (Kind::Transport, _) => Path::Slide(10. * scale),
+            (Kind::Popup, Some(pop)) if !u.dashboard() => {
                 let b = p.bounds;
                 let x = (pop.anchor.x + pop.anchor.w * 0.5).clamp(b.x, b.x + b.w);
                 let y = (pop.anchor.y + pop.anchor.h * 0.5).clamp(b.y, b.y + b.h);
                 let dy = if y > b.y + b.h * 0.5 { 7. } else { -7. };
-                (x * scale, y * scale, dy * scale)
-            });
+                Path::Popup(x * scale, y * scale, dy * scale)
+            }
+            _ => Path::Fade,
+        };
         Self {
             start: Instant::now(),
             ms: 0,
             from: 1.,
             to: 1.,
-            origin,
+            path,
         }
     }
     pub(super) fn value(&self, now: Instant) -> f32 {
@@ -142,7 +149,7 @@ impl Reveal {
             let effect = device.CreateEffectGroup()?;
             effect.SetOpacity(&self.curve(device, 0., 1.)?)?;
             group.SetEffect(&effect)?;
-            if let Some((x, y, dy)) = self.origin {
+            if let Path::Popup(x, y, dy) = self.path {
                 let transform = device.CreateScaleTransform()?;
                 transform.SetCenterX2(x)?;
                 transform.SetCenterY2(y)?;
@@ -151,12 +158,16 @@ impl Reveal {
                 transform.SetScaleY(&growth)?;
                 group.SetTransform(&transform)?;
                 group.SetOffsetY(&self.curve(device, dy, 0.)?)?;
+            } else if let Path::Slide(dy) = self.path {
+                group.SetOffsetY(&self.curve(device, dy, 0.)?)?;
+            } else {
+                group.SetOffsetY2(0.)?;
             }
         }
         Ok(())
     }
     pub(super) fn limit_motion(&mut self) {
-        self.origin = None;
+        self.path = Path::Fade;
     }
 }
 
@@ -171,7 +182,7 @@ mod tests {
             ms: 200,
             from: 0.,
             to: 1.,
-            origin: None,
+            path: Path::Fade,
         };
         let half = start + Duration::from_millis(100);
         assert_eq!(reveal.value(start), 0.);

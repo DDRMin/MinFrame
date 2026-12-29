@@ -86,6 +86,7 @@ pub struct Overlay {
     factory: Option<IDCompositionSurfaceFactory>,
     painter: Option<Painter>,
     layers: Vec<Layer>,
+    viewport: ((u32, u32), f32, bool),
     menu: Option<Menu>,
     outgoing: Option<Layer>,
 }
@@ -234,8 +235,25 @@ impl Layer {
     }
 }
 impl Overlay {
-    pub fn render(&mut self, view: &Composition, u: &Ui, s: f32) -> Result<Option<u32>> {
+    /// The input model drops the bar immediately. Dialogue must clear the retained
+    /// visual until the compositor exit has finished and we detach it.
+    pub fn transport_exiting(&self) -> bool {
+        self.layers
+            .iter()
+            .any(|l| l.panel.kind == Kind::Transport && l.exit.is_some())
+    }
+
+    pub fn render(
+        &mut self,
+        view: &Composition,
+        u: &Ui,
+        size: (u32, u32),
+        s: f32,
+    ) -> Result<Option<u32>> {
         let now = Instant::now();
+        let viewport = (size, s, u.fullscreen);
+        let same_viewport = self.viewport == viewport;
+        self.viewport = viewport;
         let device = &view.device;
         let menu = u.popup.as_ref().map(|popup| popup.menu);
         let page_changed = self.menu.is_some() && menu.is_some() && self.menu != menu;
@@ -304,13 +322,22 @@ impl Overlay {
                     && s == l.scale
                     && l.style.get(Key::Sigma) == u.a.get(Key::Sigma)
                     && l.style.get(Key::Lens) == u.a.get(Key::Lens)
-                    && l.exit.is_none()
+                    && (l.exit.is_none() || p.kind == Kind::Transport && same_viewport)
             });
             let states = interactions(p, u);
             let palette = Palette::new(&u.a, u.policy);
             let mut layer = if let Some(mut l) = stable {
                 let motion = u.policy.duration(&u.a, 100) != 0;
-                if !motion && l.motion {
+                if l.exit.take().is_some() {
+                    // Reverse in place, retaining the blur, ink and play/pause morph.
+                    l.reveal = Reveal::new(p, u, s);
+                    if reduced {
+                        l.reveal.limit_motion();
+                    }
+                    let ms = u.policy.duration(&u.a, 185);
+                    l.reveal.animate(device, &l.group, now, ms, from, 1.)?;
+                    changed = true;
+                } else if !motion && l.motion {
                     l.reveal.animate(device, &l.group, now, 0, 1., 1.)?;
                     changed = true;
                 }
@@ -399,9 +426,11 @@ impl Overlay {
             self.layers.push(layer)
         }
         for mut l in remaining {
-            let ms = u.policy.duration(&u.a, 140);
+            let transport = l.panel.kind == Kind::Transport;
+            let ms = u.policy.duration(&u.a, if transport { 180 } else { 140 });
             if ms > 0
-                && !(u.fullscreen && matches!(l.panel.kind, Kind::Transport | Kind::Tip))
+                && (same_viewport || l.panel.kind == Kind::Popup)
+                && !(dashboard && transport)
                 && matches!(l.panel.kind, Kind::Transport | Kind::Popup | Kind::Tip)
                 && (u.playing() || l.panel.kind == Kind::Popup)
                 && (!u.policy.no_blur

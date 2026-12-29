@@ -83,7 +83,7 @@ def launch(name,case=None,choices=None,*,caption=False):
             if proc.poll() is None:post(0x10)
             if proc.wait(timeout=10)!=0:raise RuntimeError(f"{name} failed")
             events=log.read_text(encoding="utf8")
-            for failure in ("overlay_retry", "logo_unavailable", "highlight_fallback"):
+            for failure in ("overlay_retry", "logo_unavailable", "highlight_fallback", "subtitle_position_failed"):
                 if failure in events:raise RuntimeError(f"{name} reported {failure}")
             print(name,"OK",flush=True)
         finally:
@@ -190,38 +190,85 @@ def check_fullscreen_controls():
         client=w.RECT()
         if not ui.GetClientRect(key.hwnd,c.byref(client)):raise c.WinError()
         scale=ui.GetDpiForWindow(key.hwnd)/96
-        def move(y):
-            post(0x200,0,(y<<16)|(client.right//2))
+        def move(y,x=client.right//2):
+            post(0x200,0,(y<<16)|x)
+
+        def positions():
+            events=log.read_bytes()[start:].decode("utf8",errors="replace")
+            return list(map(int,re.findall(r"event=subtitle_position percent=(\d+)",events)))
+
+        def restored(*,fullscreen=True):
+            for _ in range(65):
+                # Real pointer traffic can pin the bar while we wait for the timer.
+                # Keep the simulated pointer on video without moving the desktop cursor.
+                if fullscreen:move(client.bottom//2)
+                time.sleep(.04)
+                if positions()[-1:]==[100]:return
+            raise AssertionError(positions())
 
         move(client.bottom//2)
         check(False)
+        start=log.stat().st_size
+        move(client.bottom-1,0)
+        check(True)
+        move(client.bottom-1,client.right-1)
+        check(True)
         # Cross the top edge of the Wide bar by one physical pixel.
         top=client.bottom-int(134*scale)
         move(top-1)
         check(False)
-        # Queue the pair together. A real mouse move can arrive between separate probes.
+        restored()
+        # Reverse an exit. With motion enabled there should be no subtitle bounce.
         move(top)
         move(top-1)
+        move(top)
+        check(True)
+        if "motion_ms=185" in log.read_text(encoding="utf8"):
+            assert positions().count(100)==1,positions()
+        move(top-1)
         check(False)
-        wait_for(key.proc,log,"event=subtitle_position percent=100")
+        restored()
         key(32)
         check(True,"Paused")
         key(32)
         check(False)
+        restored()
         key(ord("M"))
         check(True)
-        move(client.bottom//2)
-        # Wait for the one-second reveal to expire even on a busy desktop.
-        for _ in range(40):
-            time.sleep(.05)
-            if log.read_text(encoding="utf8").count("event=subtitle_position percent=100")>=3:
-                break
+        restored()
         check(False)
-        events=log.read_text(encoding="utf8")
-        positions=list(map(int,re.findall(r"event=subtitle_position percent=(\d+)",events)))
-        assert positions and positions[0]<100 and positions==[positions[0],100]*3,positions
+        values=positions()
+        assert values[0]<100 and values==[values[0],100]*values.count(100),values
         key(13)
         check(True)
+        assert positions()[-1]<100,positions()
+        post(0x2a3)
+        restored(fullscreen=False)
+        check(False)
+
+def check_bar_preference():
+    with launch("bar-preference","avc","layout=4\ntimeout=0\nmotion=3") as (log,key,post,size,shot):
+        key(0x74)  # F5, Window & visibility, Playback bar
+        for _ in range(6):key(40)
+        key(13)
+        key(40)
+        key(39)
+        wait_for(key.proc,log,"event=action id=Choice(Visibility)")
+        assert tomllib.loads(prefs.read_text(encoding="utf8"))["choices"]["visibility"]==1
+        key(27)
+        for _ in range(2):
+            key(13)
+            post(0x2a3)
+            time.sleep(1.3)
+            offset=log.stat().st_size
+            post(0x800c)
+            for _ in range(40):
+                time.sleep(.025)
+                if b"event=sample " in log.read_bytes()[offset:]:break
+            events=log.read_text(encoding="utf8")
+            reports=[line for line in events.splitlines() if line.startswith("event=ui ")]
+            assert "visible=true" in reports[-1] and "effective=Some(" in reports[-1],reports[-1]
+            assert int(re.findall(r"event=subtitle_position percent=(\d+)",events)[-1])<100
 
 def main():
     prefs.parent.mkdir(parents=True,exist_ok=True)
@@ -251,6 +298,7 @@ def main():
     check_taskbar()
     check_popup_clicks()
     check_fullscreen_controls()
+    check_bar_preference()
     with launch("transport","avc","visibility=1") as (log,key,post,size,shot):
         shot("frosted")
         # Pause at the centered transport button and drag the seekbar to halfway.

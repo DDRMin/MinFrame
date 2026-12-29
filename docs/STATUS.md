@@ -1,5 +1,17 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Playback bar visibility and windowed subtitles · 2026-12-29
+
+[Playback bar](APPEARANCE.md#fullscreen-controls) now labels the shared Auto-hide and Always show choices explicitly, preserving existing preferences. The fullscreen hover strip reaches both bottom corners. Leaving starts a reversible [slide and fade](ANIMATIONS.md). Windowed and fullscreen playback keep bottom dialogue clear through the last frame of the exit. This supersedes the immediate fullscreen removal described below.
+
+The isolated playback bar build passed the x64 gate with 52 Rust tests and both desktop checks for fullscreen controls and the shared preference. The broader results below include local timeline and play button changes tested alongside this fix.
+
+Windows denied replacement of the old release executable, which was retained under a backup name. The x64 build gate passed formatting, check, Clippy with warnings denied, 55 Rust tests, debug and release builds and PE and DLL checks. UI Automation passed separately. The 720p smoke reached EOF with zero reported renderer or decoder drops. The existing swap-chain output query and Matroska index diagnostics remain.
+
+All 20 isolated desktop scenarios passed together without capture, including both bottom corners, a one-pixel crossing, rapid reversal without a subtitle reset, windowed timeout and the shared Always show setting with motion off. Earlier runs encountered an extra Play click, a timeout waiting for subtitle restoration and an unavailable Minimal test window. The fullscreen timer check now keeps its simulated pointer over video while waiting.
+
+On the 2880 × 1800 SDR desktop at 175%, paused Wide captures showed both lines of synthetic SRT and ASS dialogue above the bar at client sizes 826 × 488, 1131 × 653, 1226 × 498 and 831 × 978. Other physical DPI settings, HDR, bitmap subtitles, explicitly positioned artwork and animation frame pacing remain unverified.
+
 ## Fullscreen controls and subtitle clearance · 2026-12-29
 
 [Fullscreen Auto](APPEARANCE.md#fullscreen-controls) now uses the actual transport bounds for hover. The bar hides immediately on pointer exit and playback resume outside the controls. Shortcuts temporarily reveal it. Pausing, menus, capture and keyboard focus keep controls available. The [subtitle adjustment](UI-ARCHITECTURE.md#fullscreen-subtitle-clearance) preserves the user's position.
