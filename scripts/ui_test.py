@@ -68,6 +68,8 @@ def launch(name,case=None,choices=None,*,caption=False):
             def post(msg,value=0,pos=0):
                 if not ui.PostMessageW(hwnd,msg,value,pos):raise c.WinError()
             def key(value):post(0x100,value)
+            key.hwnd=hwnd
+            key.proc=proc
             def size(width,height):
                 if not ui.SetWindowPos(hwnd,None,0,0,width,height,6):raise c.WinError()
             def shot(tag):
@@ -181,10 +183,10 @@ def main():
         key(27)
         size(610,440)
         shot("narrow")
-        key(0x7a)
+        key(13)
         shot("fullscreen")
-        key(0x7a)
-        key(0x52)
+        key(13)
+        post(0x800b)
         time.sleep(.95)
         assert "event=restored" in log.read_text(encoding="utf8")
     cases=[
@@ -241,7 +243,7 @@ def main():
         post(0x2a3)
         time.sleep(1.25)
         for _ in range(10):
-            key(0x49)
+            post(0x800c)
             time.sleep(.2)
             reports=[s for s in log.read_text(encoding="utf8").splitlines() if s.startswith("event=ui stage=Playing ")]
             if reports and "visible=false" in reports[-1]:break

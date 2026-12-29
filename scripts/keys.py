@@ -2,6 +2,8 @@
 import ctypes as c
 from ctypes import wintypes as w
 import subprocess
+import os
+import tempfile
 import time
 from validate import BIN, BENCH, OUT
 
@@ -37,23 +39,23 @@ def wait_for(proc,log,marker):
 def main():
     BENCH.mkdir(exist_ok=True,parents=True)
     log=BENCH/"keys.log"
-    with log.open("wb") as dest, subprocess.Popen([BIN,"--diagnostics",OUT/"avc.mkv"],stderr=dest) as proc:
+    with tempfile.TemporaryDirectory() as tmp, log.open("wb") as dest, subprocess.Popen([BIN,"--diagnostics",OUT/"avc.mkv"],stderr=dest,env={**os.environ,"LOCALAPPDATA":tmp}) as proc:
         try:
             def key(v):
                 if not ui.PostMessageW(owned_window(proc),0x100,v,0): raise RuntimeError("PostMessage failed")
             wait_for(proc,log,"event=restart")
             key(0x20)
-            key(0xdd)
+            key(ord("C"))
             key(0x28)
-            key(0x49)
-            wait_for(proc,log,"speed=Some(1.25)")
+            ui.PostMessageW(owned_window(proc),0x800c,0,0)
+            wait_for(proc,log,"speed=Some(1.1)")
             key(0x27)
             wait_for(proc,log,"position=Some(5.")
-            key(0x46)
-            key(0x46)
-            key(0x52)
+            key(13)
+            key(13)
+            ui.PostMessageW(owned_window(proc),0x800b,0,0)
             wait_for(proc,log,"paused=true")
-            key(0x08)
+            key(ord("Z"))
             key(0x20)
             time.sleep(1.3)
             if not ui.PostMessageW(owned_window(proc),0x10,0,0): raise RuntimeError("Close failed")
