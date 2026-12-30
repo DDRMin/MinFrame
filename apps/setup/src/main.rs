@@ -3,6 +3,14 @@
 mod platform;
 mod transaction;
 mod ui;
+mod version;
+use version::Action;
+
+#[derive(Clone, Copy)]
+enum Question {
+    ClosePlayer,
+    RetryFiles,
+}
 
 use std::{
     env, fs,
@@ -130,10 +138,26 @@ fn run(args: &[String]) -> Result<()> {
         "MinFrame {VERSION} uninstall={REMOVE} path={}",
         plan.path.display()
     )?;
-    let result = if plan.silent && !plan.progress {
-        transaction::apply(&plan, &mut log, &|_, _| {}, &Default::default())
+    let action = version::action(
+        plan.previous.as_ref().map(|_| plan.version.as_str()),
+        VERSION,
+        REMOVE,
+    );
+    writeln!(log, "operation={action:?} installed={:?}", plan.version)?;
+    let result = if matches!(action, Action::Newer | Action::Unknown) {
+        if !plan.silent {
+            ui::blocked(action, &plan.version)?;
+        }
+        Err(Failure(
+            1638,
+            "Newer or unrecognized installed version. No changes made.".into(),
+        ))
+    } else if plan.silent && !plan.progress {
+        transaction::apply(&plan, &mut log, &|_, _| {}, &Default::default(), &|_| {
+            Ok(false)
+        })
     } else {
-        ui::show(plan.clone(), log.try_clone()?)
+        ui::show(plan.clone(), log.try_clone()?, action)
     };
     if REMOVE && result.is_ok() {
         transaction::retire(&plan.path)?;
@@ -147,7 +171,7 @@ fn main() {
         .map(|s| s.to_string_lossy().into_owned())
         .collect();
     if let Err(Failure(code, text)) = run(&args) {
-        if !args.iter().any(|s| s == "/S") && code != 1602 {
+        if !args.iter().any(|s| s == "/S") && !matches!(code, 1602 | 1638) {
             // SAFETY: synchronous dialog copies both valid strings before returning.
             unsafe {
                 MessageBoxW(

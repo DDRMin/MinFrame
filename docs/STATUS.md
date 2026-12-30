@@ -1,5 +1,11 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Installer maintenance prompts · 2026-12-30
+
+Setup distinguishes updates and same-version repairs. It blocks newer or unrecognized installed versions and uses themed prompts for confirmation, normal player shutdown and locked-file retry. Silent modes never prompt. See [maintenance](RELEASE.md) for exit codes.
+
+Windows 11 x64 at 175% in dark mode had an existing installation, so the ordinary desktop test refused to start. Test-only builds used separate registration and shortcut names and disposable folders. A local 0.0.9 fixture built from 1f9d986 exercised Back, update to 0.1.0-dev, retained options and normal shutdown of the open older player. Simulated newer and malformed registrations returned 1638. A held DLL triggered retry. Declining during uninstall and repair preserved both installed and portable processes. Confirming closed only the installed player. Desktop checks included silent refusal, explicit /CLOSE, playback, preference preservation and cleanup. The build passed 60 Rust tests with one desktop test ignored, plus 11 Python tests. The production registration was left alone. No published prior release, clean VM, hung-player timeout or additional display themes were tested. The native redistribution block remains in effect.
+
 ## GUI startup and Windows setup · 2026-12-30
 
 The previously separate seek and UI edits are now tracked in acb8a42. The player uses the Windows GUI subsystem. A detached launch opened the player window without an attached console and redirected smoke output remained readable. Build and packaging checks verify the PE subsystem. The new [icon](ASSETS.md) supplies 27 sizes to the player and setup hosts.

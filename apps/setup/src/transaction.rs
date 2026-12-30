@@ -147,11 +147,28 @@ pub fn retire(path: &Path) -> Result<()> {
     Engine::open()?.run("cleanup", &previous, "000", "000", VERSION)
 }
 
+fn check_players(p: &Plan, ask: &dyn Fn(Question) -> Result<bool>) -> Result<()> {
+    platform::stop(p, ask)?;
+    for name in ["minframe.exe", "libmpv-2.dll"] {
+        let file = p.path.join(name);
+        if file.try_exists()? {
+            OpenOptions::new()
+                .read(true)
+                .write(true)
+                .share_mode(0)
+                .open(file)
+                .map_err(|_| Failure(32, "Close any app using MinFrame files and retry.".into()))?;
+        }
+    }
+    Ok(())
+}
+
 pub fn apply(
     p: &Plan,
     log: &mut File,
     report: &dyn Fn(u32, &'static str),
     cancel: &AtomicBool,
+    ask: &dyn Fn(Question) -> Result<bool>,
 ) -> Result<()> {
     let path = &p.path;
     validate(path)?;
@@ -225,22 +242,17 @@ pub fn apply(
             }
         }
         if upgrade {
-            step(80, "Checking for running players")?;
-            platform::stop(p)?;
-            for name in ["minframe.exe", "libmpv-2.dll"] {
-                let file = path.join(name);
-                if file.try_exists()? {
-                    OpenOptions::new()
-                        .read(true)
-                        .write(true)
-                        .share_mode(0)
-                        .open(file)
-                        .map_err(|_| {
-                            Failure(
-                                32,
-                                "A program file is in use. Close MinFrame and retry.".into(),
-                            )
-                        })?;
+            // Keep the verified staging directory while the user releases a lock.
+            // Re-enumerate on every retry. Consent never carries over to new players.
+            loop {
+                step(80, "Checking for running players")?;
+                match check_players(p, ask) {
+                    Err(Failure(32, _)) if !p.silent => {
+                        if !ask(Question::RetryFiles)? {
+                            return Err(Failure(1602, "File retry declined.".into()));
+                        }
+                    }
+                    result => break result?,
                 }
             }
         }

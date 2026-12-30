@@ -114,8 +114,8 @@ impl Icons {
     }
 }
 
-pub(super) fn initialize(h: HWND) -> Result<()> {
-    Ok(canvas::attach(h)?)
+pub(super) fn initialize(h: HWND, content: Option<prompt::Content>) -> Result<()> {
+    Ok(canvas::attach(h, content)?)
 }
 pub(super) fn release(h: HWND) {
     canvas::detach(h);
@@ -386,7 +386,37 @@ pub(super) fn window(h: HWND) {
             a.clear(c.base);
             if state & CONTRAST == 0 {
                 a.sky(w, c.glow)?;
-                a.wave(w - 70., 55., c.link);
+                if a.prompt.is_none() {
+                    a.wave(w - 70., 55., c.link);
+                }
+            }
+            a.panel(area(0., footer, w, b - footer), 0., c.footer);
+            a.panel(area(0., footer, w, 0.65), 0., c.edge);
+            if let Some(info) = &a.prompt {
+                a.text(
+                    info.title,
+                    area(108., 22., w - 128., 34.),
+                    21.,
+                    c.ink,
+                    true,
+                    false,
+                )?;
+                a.text(
+                    &info.subtitle,
+                    area(109., 56., w - 128., 24.),
+                    13.5,
+                    c.link,
+                    true,
+                    false,
+                )?;
+                return a.text(
+                    info.detail,
+                    area(28., 99., w - 56., 26.),
+                    14.,
+                    c.ink,
+                    false,
+                    false,
+                );
             }
             a.text(
                 &title,
@@ -453,8 +483,6 @@ pub(super) fn window(h: HWND) {
                     true,
                 )?;
             }
-            a.panel(area(0., footer, w, b - footer), 0., c.footer);
-            a.panel(area(0., footer, w, 0.65), 0., c.edge);
             Ok(())
         });
         let size = scale(h, 64);

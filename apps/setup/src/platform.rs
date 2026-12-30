@@ -146,7 +146,7 @@ fn running(path: &Path) -> Result<Vec<(Owned, HWND)>> {
     }
     Ok(apps)
 }
-pub fn stop(plan: &Plan) -> Result<()> {
+pub fn stop(plan: &Plan, ask: &dyn Fn(Question) -> Result<bool>) -> Result<()> {
     let image = plan.path.join("minframe.exe");
     if !image.try_exists()? {
         return Ok(());
@@ -161,29 +161,28 @@ pub fn stop(plan: &Plan) -> Result<()> {
             "Close this installed copy of MinFrame and retry.".into(),
         )
     };
+    if !plan.close {
+        if plan.silent {
+            return Err(busy());
+        }
+        if !ask(Question::ClosePlayer)? {
+            return Err(Failure(1602, "Player close declined.".into()));
+        }
+    }
     // SAFETY: retain process handles across the prompt. Only post WM_CLOSE to
     // matching live windows, and require a signalled process before continuing.
     unsafe {
-        if !plan.close
-            && (plan.silent
-                || MessageBoxW(
-                    None,
-                    w!("Close the installed MinFrame to continue?"),
-                    w!("MinFrame Setup"),
-                    MB_YESNO | MB_DEFBUTTON2,
-                ) != IDYES)
-        {
-            return Err(busy());
-        }
         for (h, hwnd) in &apps {
             let mut pid = 0;
             GetWindowThreadProcessId(*hwnd, Some(&mut pid));
             if GetProcessId(h.0) == pid && WaitForSingleObject(h.0, 0) == WAIT_TIMEOUT {
-                PostMessageW(Some(*hwnd), WM_CLOSE, WPARAM(0), LPARAM(0))?;
+                PostMessageW(Some(*hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).map_err(|_| busy())?;
             }
         }
+        let start = std::time::Instant::now();
         for (h, _) in apps {
-            if WaitForSingleObject(h.0, 15000) != WAIT_OBJECT_0 {
+            let remaining = 15_000u128.saturating_sub(start.elapsed().as_millis());
+            if WaitForSingleObject(h.0, remaining as u32) != WAIT_OBJECT_0 {
                 return Err(busy());
             }
         }

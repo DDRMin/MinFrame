@@ -3,6 +3,7 @@ use super::*;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
+    mpsc,
 };
 use windows::{
     UI::ViewManagement::*,
@@ -14,12 +15,14 @@ use windows::{
     core::PCWSTR,
 };
 mod paint;
+mod prompt;
 
 const CLICK: u32 = WM_APP + 1;
 const UPDATE: u32 = WM_APP + 2;
 const END: u32 = WM_APP + 3;
 const DRAW_FAILED: u32 = WM_APP + 5;
 const REFLOW: u32 = WM_APP + 4;
+const ASK: u32 = WM_APP + 6;
 const PATH: i32 = 11;
 const ADVANCED: i32 = 12;
 const LICENSE: i32 = 13;
@@ -46,26 +49,20 @@ fn scale(h: HWND, x: i32) -> i32 {
     // SAFETY: owner thread with a live window.
     (x * unsafe { GetDpiForWindow(h) } as i32 + 48) / 96
 }
-fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
+fn position(
+    h: HWND,
+    owner: Option<HWND>,
+    state: isize,
+    width: i32,
+    height: i32,
+    first: bool,
+) -> Result<()> {
     let s = |x| scale(h, x);
-    let progress = state & 255;
-    let active = progress == 0;
-    let advanced = active && !REMOVE && state & OPEN != 0;
-    let done = progress == 100;
-    let height = if advanced {
-        414
-    } else if active && !REMOVE {
-        314
-    } else if active || done {
-        194
-    } else {
-        252
-    };
-    // SAFETY: all children exist, all sizes are logical units converted once.
+    // SAFETY: owner and window live on this thread. Clamp to the current work area.
     unsafe {
         SetWindowLongPtrW(h, GWLP_USERDATA, state);
         let mut r = RECT {
-            right: s(WIDTH),
+            right: s(width),
             bottom: s(height),
             ..Default::default()
         };
@@ -85,10 +82,14 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
         let work = monitor.rcWork;
         let mut current = RECT::default();
         GetWindowRect(h, &mut current)?;
-        let position = |start: i32, end: i32, length: i32, at: i32| {
+        let mut anchor = work;
+        if first && let Some(owner) = owner {
+            GetWindowRect(owner, &mut anchor)?;
+        }
+        let position = |start: i32, end: i32, length: i32, at: i32, center: i32| {
             let last = (end - length).max(start);
             if first {
-                start + (last - start) / 2
+                ((center - length) / 2).clamp(start, last)
             } else {
                 at.clamp(start, last)
             }
@@ -96,12 +97,45 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
         SetWindowPos(
             h,
             None,
-            position(work.left, work.right, w, current.left),
-            position(work.top, work.bottom, y, current.top),
+            position(
+                work.left,
+                work.right,
+                w,
+                current.left,
+                anchor.left + anchor.right,
+            ),
+            position(
+                work.top,
+                work.bottom,
+                y,
+                current.top,
+                anchor.top + anchor.bottom,
+            ),
             w,
             y,
             SWP_NOZORDER,
         )?;
+        Ok(())
+    }
+}
+fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
+    let s = |x| scale(h, x);
+    let progress = state & 255;
+    let active = progress == 0;
+    let advanced = active && !REMOVE && state & OPEN != 0;
+    let done = progress == 100;
+    let height = if advanced {
+        414
+    } else if active && !REMOVE {
+        314
+    } else if active || done {
+        194
+    } else {
+        252
+    };
+    // SAFETY: all children exist, all sizes are logical units converted once.
+    unsafe {
+        position(h, None, state, WIDTH, height, first)?;
         let font = paint::font(s(14), 400);
         let details = active && !REMOVE;
         for (id, x, y, w, b, visible) in [
@@ -215,16 +249,12 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
     LRESULT(0)
 }
 
-pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
-    let cancel = Arc::new(AtomicBool::new(false));
-    let mut worker = None;
-    // SAFETY: one window and message pump on the creating thread. Children borrow
-    // the current font until replaced or destroyed. Window messages carry no pointers
-    // from the worker, which is joined before closing the window.
+fn register(class: PCWSTR) -> Result<HINSTANCE> {
+    // SAFETY: each static class name is registered once on the UI thread.
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let instance = HINSTANCE(GetModuleHandleW(None)?.0);
-        let class = w!("MinFrame.Setup");
+
         let data = WNDCLASSW {
             hInstance: instance,
             lpszClassName: class,
@@ -237,6 +267,30 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
         if RegisterClassW(&data) == 0 {
             return Err(io::Error::last_os_error().into());
         }
+        Ok(instance)
+    }
+}
+
+pub fn blocked(action: Action, installed: &str) -> Result<()> {
+    register(prompt::CLASS)?;
+    prompt::version(None, action, installed)?;
+    Ok(())
+}
+
+pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut worker = None;
+    // A fresh reply channel binds each decision to exactly one pending question.
+    // The window message only wakes the pump, it cannot supply a decision.
+    let (requests, pending) = mpsc::channel::<(Question, mpsc::SyncSender<Result<bool>>)>();
+
+    // SAFETY: one window and message pump on the creating thread. Children borrow
+    // the current font until replaced or destroyed. Window messages carry no pointers
+    // from the worker, which is joined before closing the window.
+    unsafe {
+        let class = w!("MinFrame.Setup");
+        let instance = register(class)?;
+        register(prompt::CLASS)?;
         let h = CreateWindowExW(
             Default::default(),
             class,
@@ -251,16 +305,14 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             Some(instance),
             None,
         )?;
-        paint::initialize(h)?;
+        paint::initialize(h, None)?;
         let mut icons = paint::Icons::load(h)?;
-        let primary = if REMOVE {
-            "Uninstall"
-        } else if p.previous.is_none() {
-            "Install"
-        } else if p.version == VERSION {
-            "Repair"
-        } else {
-            "Update"
+        let primary = match action {
+            Action::Install => "Install",
+            Action::Uninstall => "Uninstall",
+            Action::Repair => "Repair",
+            Action::Update => "Update",
+            _ => return Err(invalid("Unsupported setup action.")),
         };
         for (id, text) in [
             (PATH, p.path.to_string_lossy().as_ref()),
@@ -338,6 +390,23 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                         "Unable to draw setup. Please reopen MinFrame Setup.",
                     ));
                 }
+                ASK => {
+                    if let Ok((question, reply)) = pending.try_recv() {
+                        // No progress animation or timer wakeups while a question is open.
+                        let _ = KillTimer(Some(h), 1);
+                        shown = state & 255;
+                        state = (state & 0xffff) | (shown << 16);
+                        SetWindowLongPtrW(h, GWLP_USERDATA, state);
+                        let _ = InvalidateRect(Some(h), None, false);
+                        let answer = if cancel.load(Ordering::Acquire) || p.silent {
+                            Ok(false)
+                        } else {
+                            prompt::files(h, question)
+                        };
+                        let _ = reply.send(answer);
+                    }
+                    continue;
+                }
                 UPDATE => {
                     // The join result, not a progress report, enables Finish.
                     let target = (msg.wParam.0 as isize).min(99);
@@ -386,6 +455,7 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                     let _ = KillTimer(Some(h), 1);
                     state = (state & !255) | 100;
                 }
+                CLICK if msg.hwnd != h => continue,
                 CLICK | WM_KEYDOWN if msg.message == CLICK || matches!(id, 13 | 27) => {
                     if msg.message == WM_KEYDOWN {
                         id = if id == 27 || msg.hwnd == child(h, CANCEL) {
@@ -435,12 +505,16 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                             continue;
                         }
                         START => {
+                            if !p.silent && !prompt::version(Some(h), action, &p.version)? {
+                                continue;
+                            }
                             p.path = label(child(h, PATH)).into();
                             p.options = (17..=19)
                                 .map(|id| if checked(id) { '1' } else { '0' })
                                 .collect();
                             let plan = p.clone();
                             let stop = cancel.clone();
+                            let requests = requests.clone();
                             let mut output = log.try_clone()?;
                             let hwnd = h.0 as usize;
                             state = (state & !255) | 1;
@@ -453,11 +527,27 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                                         LPARAM(0),
                                     );
                                 };
+                                let ask = |question| {
+                                    let cancelled = || Failure(1602, "Setup closed.".into());
+                                    if stop.load(Ordering::Acquire) {
+                                        return Err(cancelled());
+                                    }
+                                    let (reply, decision) = mpsc::sync_channel(1);
+                                    requests.send((question, reply)).map_err(|_| cancelled())?;
+                                    PostMessageW(
+                                        Some(HWND(hwnd as *mut _)),
+                                        ASK,
+                                        WPARAM(0),
+                                        LPARAM(0),
+                                    )?;
+                                    decision.recv().map_err(|_| cancelled())?
+                                };
                                 let result = transaction::apply(
                                     &plan,
                                     &mut output,
                                     &|n, _| post(UPDATE, n as usize),
                                     &stop,
+                                    &ask,
                                 );
                                 post(END, 0);
                                 result
@@ -481,6 +571,8 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                 let _ = SetFocus(Some(child(h, START)));
             }
         };
+        // Disconnect unanswered questions before waiting for the worker.
+        drop(pending);
         if let Some(job) = worker {
             let _ = job.join();
         }

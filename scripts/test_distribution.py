@@ -1,5 +1,6 @@
 """Disposable per-user test. Run on an empty profile. No global input or settings."""
 import argparse
+from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 import hashlib
@@ -23,6 +24,7 @@ KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DDRMin.MinFrame"
 SHELL = r"Software\Classes\SystemFileAssociations\.mp4\shell\DDRMin.MinFrame"
 PROG = r"Software\Classes\DDRMin.MinFrame.Media"
 ui = c.WinDLL("user32", winmode=0x800)
+ui.IsWindowEnabled.argtypes = [w.HWND]
 ui.GetDlgItem.restype = w.HWND
 ui.GetDlgItem.argtypes = [w.HWND, c.c_int]
 ui.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
@@ -61,7 +63,7 @@ def clean():
         require(value(key, field) is None, f"Existing MinFrame registration {key}")
 
 
-def window(proc, cls="MinFrame.Setup"):
+def window(proc, cls="MinFrame.Setup", title=None):
     found = []
 
     @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -70,18 +72,18 @@ def window(proc, cls="MinFrame.Setup"):
         ui.GetWindowThreadProcessId(hwnd, c.byref(pid))
         name = c.create_unicode_buffer(96)
         ui.GetClassNameW(hwnd, name, 96)
-        if pid.value == proc.pid and name.value == cls:
+        if pid.value == proc.pid and name.value == cls and (title is None or caption(hwnd) == title):
             found.append(hwnd)
         return True
 
-    for _ in range(200):
+    for _ in range(600 if title else 200):
         ui.EnumWindows(check, 0)
         if found and proc.poll() is None:
             return found[0]
         if proc.poll() is not None:
             break
         time.sleep(.05)
-    raise RuntimeError(f"No test window {cls}, exit {proc.poll()}")
+    raise RuntimeError(f"No test window {cls} {title}, exit {proc.poll()}")
 
 
 def capture(hwnd, name):
@@ -190,6 +192,139 @@ def desktop_install(folder):
             require(proc.wait(timeout=12) == 0, "Interactive install did not complete")
 
 
+def caption(hwnd):
+    text = c.create_unicode_buffer(120)
+    ui.GetWindowTextW(hwnd, text, len(text))
+    return text.value
+
+
+@contextmanager
+def maintenance(exe=SETUP):
+    proc = subprocess.Popen([exe])
+    try:
+        yield proc
+    finally:
+        # Close only windows belonging to this test host if an assertion failed.
+        if proc.poll() is None:
+            for _ in range(3):
+                if proc.poll() is not None:
+                    break
+
+                @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+                def close(hwnd, unused):
+                    pid = w.DWORD()
+                    ui.GetWindowThreadProcessId(hwnd, c.byref(pid))
+                    if pid.value == proc.pid:
+                        ui.PostMessageW(hwnd, 0x10, 0, 0)
+                    return True
+
+                ui.EnumWindows(close, 0)
+                time.sleep(.3)
+            proc.wait(timeout=35)
+
+
+def prompt(proc, title, action, screenshot=None):
+    dialog = window(proc, "MinFrame.Setup.Prompt", title)
+    time.sleep(.25)
+    require(caption(ui.GetDlgItem(dialog, 14)) == action, "Wrong prompt action")
+    if screenshot:
+        capture(dialog, screenshot)
+    return dialog
+
+
+def begin_change(proc, action):
+    h = window(proc)
+    time.sleep(.25)
+    require(caption(ui.GetDlgItem(h, 14)) == action, "Incorrect maintenance action")
+    click(h, 14)
+    if action != "Uninstall":
+        dialog = prompt(proc, f"{action} MinFrame?", action, action.lower())
+        require(not ui.IsWindowEnabled(h), "Prompt is not modal")
+        click(dialog, 14)
+    return h
+
+
+def finish_change(proc, h):
+    wait_for_finish(h)
+    ui.PostMessageW(h, 0x10, 0, 0)
+    require(proc.wait(timeout=12) == 0, "Maintenance failed")
+
+
+def desktop_update(folder):
+    old = value(KEY, "DisplayVersion")
+    original = digest(folder / "minframe.exe")
+    with maintenance() as proc:
+        h = window(proc)
+        time.sleep(.25)
+        click(h, 14)
+        dialog = prompt(proc, "Update MinFrame?", "Update")
+        click(dialog, 15)
+        time.sleep(.3)
+        require(ui.IsWindowEnabled(h), "Back failed to return to setup")
+        ui.PostMessageW(h, 0x10, 0, 0)
+        require(proc.wait(timeout=10) == 1602, "Update cancellation failed")
+    require(value(KEY, "DisplayVersion") == old and digest(folder / "minframe.exe") == original,
+            "Cancelled update changed installed version")
+    env = dict(os.environ, LOCALAPPDATA=str(folder.parent / "old-profile"))
+    with subprocess.Popen([folder / "minframe.exe"], env=env) as player:
+        installed = window(player, "MinFrame.Window")
+        try:
+            with maintenance() as proc:
+                h = begin_change(proc, "Update")
+                dialog = prompt(proc, "MinFrame is running", "Close and continue")
+                require(player.poll() is None, "Update closed the player before confirmation")
+                click(dialog, 14)
+                finish_change(proc, h)
+            require(player.wait(timeout=5) == 0, "Old player failed to close")
+        finally:
+            if player.poll() is None:
+                ui.PostMessageW(installed, 0x10, 0, 0)
+    require(value(KEY, "Options") == "111", "Update changed integration choices")
+
+
+def desktop_conflicts(folder):
+    # Simulate a future and a damaged version only on this disposable registration.
+    require(value(KEY, "InstallLocation") == str(folder) and value(KEY, "DisplayVersion") == VERSION,
+            "Unexpected installation")
+    original = digest(folder / "minframe.exe")
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, KEY, 0, winreg.KEY_SET_VALUE) as key:
+        try:
+            for version, title, name in [("99.0.0", "A newer version is installed", "newer"),
+                                         ("unknown", "Can't verify the version", "unknown")]:
+                winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, version)
+                run(SETUP, "/S", expected=1638)
+                with maintenance() as proc:
+                    click(prompt(proc, title, "Close", name), 14)
+                    require(proc.wait(timeout=10) == 1638, "Unsafe replacement")
+                require(value(KEY, "DisplayVersion") == version and digest(folder / "minframe.exe") == original,
+                        "Blocked update changed installed version")
+        finally:
+            winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, VERSION)
+    with maintenance() as proc:
+        with (folder / "libmpv-2.dll").open("rb"):
+            h = begin_change(proc, "Repair")
+            dialog = prompt(proc, "Files are still in use", "Try again", "locked")
+        click(dialog, 14)
+        finish_change(proc, h)
+
+
+def desktop_running(folder, player, other):
+    for exe, action in [(folder / "Uninstall.exe", "Uninstall"), (SETUP, "Repair")]:
+        with maintenance(exe) as proc:
+            begin_change(proc, action)
+            dialog = prompt(proc, "MinFrame is running", "Close and continue", "running")
+            click(dialog, 15)
+            require(proc.wait(timeout=30) == 1602, "Close refusal must cancel without an error")
+        require(player.poll() is None and other.poll() is None, "Decline interrupted playback")
+        require(folder.exists() and not Path(str(folder) + ".MinFrame-new").exists(),
+                "Unexpected changes after declining close")
+    with maintenance() as proc:
+        h = begin_change(proc, "Repair")
+        click(prompt(proc, "MinFrame is running", "Close and continue"), 14)
+        finish_change(proc, h)
+    require(player.wait(timeout=3) == 0 and other.poll() is None, "Wrong player closed")
+
+
 def playback(folder, portable, work, clip):
     data = work / "profile"
     env = dict(os.environ, LOCALAPPDATA=str(data))
@@ -210,6 +345,14 @@ def playback(folder, portable, work, clip):
                 try:
                     run(SETUP, "/S", expected=32)
                     require(player.poll() is None, "Unrequested close")
+                    run(SETUP, "/S", "/PROGRESS", expected=32)
+                    desktop_running(folder, player, other)
+                finally:
+                    if player.poll() is None:
+                        ui.PostMessageW(installed, 0x10, 0, 0)
+            with subprocess.Popen([folder / "minframe.exe"], env=env) as player:
+                installed = window(player, "MinFrame.Window")
+                try:
                     run(SETUP, "/S", "/CLOSE")
                     require(player.wait(timeout=3) == 0, "Graceful close failed")
                     require(other.poll() is None, "Portable instance affected")
@@ -283,7 +426,10 @@ def main():
             if args.previous:
                 run(args.previous, "/S", "/DESKTOP", "/REGISTER", "/CONTEXT", f"/D={folder}")
                 require(value(KEY, "DisplayVersion") != VERSION, "Not an older package")
-                run(SETUP, "/S")
+                if args.desktop:
+                    desktop_update(folder)
+                else:
+                    run(SETUP, "/S")
             elif args.desktop:
                 desktop_install(folder)
             else:
@@ -309,6 +455,7 @@ def main():
             require("Ok(())" in (work / "repair.log").read_text(encoding="utf8"), "Missing log")
             if args.desktop:
                 run(SETUP, "/S", "/PROGRESS")
+                desktop_conflicts(folder)
                 playback(folder, portable, work, args.desktop.resolve())
         finally:
             if value(KEY, "InstallLocation") == str(folder):

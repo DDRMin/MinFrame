@@ -98,6 +98,7 @@ fn rounded(rect: D2D_RECT_F, r: f32) -> D2D1_ROUNDED_RECT {
 }
 
 pub(super) struct Canvas {
+    pub prompt: Option<prompt::Content>,
     target: ID2D1DCRenderTarget,
     brush: ID2D1SolidColorBrush,
     fonts: IDWriteFactory,
@@ -105,8 +106,8 @@ pub(super) struct Canvas {
 
 // One owning pointer in the extra bytes reserved by the setup window class.
 // Release graphics while the UI thread and its DLLs are still live.
-pub(super) fn attach(h: HWND) -> Result<()> {
-    let canvas = Box::new(Canvas::new()?);
+pub(super) fn attach(h: HWND, prompt: Option<prompt::Content>) -> Result<()> {
+    let canvas = Box::new(Canvas::new(prompt)?);
     // SAFETY: registered class reserves one aligned pointer slot. The new
     // window is hidden until this slot is initialized and has a single owner.
     unsafe {
@@ -170,7 +171,7 @@ pub(super) fn draw(
 }
 
 impl Canvas {
-    fn new() -> Result<Self> {
+    fn new(prompt: Option<prompt::Content>) -> Result<Self> {
         // SAFETY: the factory and all drawing resources stay on the setup thread.
         unsafe {
             let factory: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
@@ -185,6 +186,7 @@ impl Canvas {
             let brush = target.CreateSolidColorBrush(&color(0, 1.), None)?;
             let fonts = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             Ok(Self {
+                prompt,
                 target,
                 brush,
                 fonts,
