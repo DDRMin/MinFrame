@@ -24,9 +24,15 @@ jobs:
         run: python scripts/release_guard.py
       - name: Prepare pinned Rust and verify the x64 toolchain
         run: |
-          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy --target $env:CARGO_BUILD_TARGET
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component rustfmt,clippy,rust-docs --target $env:CARGO_BUILD_TARGET
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./scripts/environment.ps1
+      - name: Retrieve the complete lockfile graph for license checks
+        run: cargo fetch --locked
+      - name: Verify crate archives and license texts
+        run: python scripts/license_audit.py
+      - name: Test release guards and playback analysis
+        run: python -m unittest discover -s scripts -p "test_*.py"
       - name: Build, audit and package
         env:
           MINFRAME_SDK_URL: ${{ vars.MINFRAME_SDK_URL }}
@@ -52,7 +58,9 @@ jobs:
   draft:
     needs: build
     runs-on: windows-2025
-    environment: windows-release
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+      digests: ${{ steps.draft.outputs.digests }}
     permissions:
       contents: write
     steps:
@@ -61,6 +69,7 @@ jobs:
           name: validated
           path: dist
       - name: Create a new draft without replacing assets
+        id: draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -69,7 +78,7 @@ jobs:
           if ($tag -cnotmatch '^v\d+\.\d+\.\d+(-(dev|alpha|beta|rc)(\.\d+)?)?$') { throw 'Invalid tag' }
           $version = $tag.Substring(1)
           $base = "MinFrame-$version-windows-x64"
-          $assets = @("$base-setup.exe","$base-portable.zip","inventory.json")
+          $assets = @("$base-setup.exe","$base-portable.zip","$base-source.zip","libmpv-source.zip","inventory.json")
           $lines = Get-Content -LiteralPath dist/SHA256SUMS.txt
           if ($lines.Count -ne $assets.Count) { throw 'Unexpected checksums' }
           foreach ($name in $assets) {
@@ -80,3 +89,47 @@ jobs:
           if ($tag.Contains('-')) { $flags += '--prerelease' }
           $files = $assets | ForEach-Object { "dist/$_" }
           gh release create $tag --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "MinFrame $version" --generate-notes @flags @files dist/SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'Draft creation failed' }
+          $id = gh release view $tag --repo $env:GITHUB_REPOSITORY --json databaseId --jq .databaseId
+          if ($LASTEXITCODE -or $id -notmatch '^\d+$') { throw 'Missing draft ID' }
+          $hashes = @{}
+          foreach ($name in ($assets + 'SHA256SUMS.txt')) {
+            $hashes[$name] = 'sha256:' + (Get-FileHash -LiteralPath "dist/$name").Hash.ToLowerInvariant()
+          }
+          "release_id=$id" >> $env:GITHUB_OUTPUT
+          "digests=$($hashes | ConvertTo-Json -Compress)" >> $env:GITHUB_OUTPUT
+
+  publish:
+    needs: draft
+    if: github.ref_protected && vars.MINFRAME_PUBLICATION_TAG == github.ref_name
+    runs-on: windows-2025
+    environment: windows-release
+    permissions:
+      contents: write
+    steps:
+      - name: Recheck the exact draft and publish only after environment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.release_id }}
+          EXPECTED: ${{ needs.draft.outputs.digests }}
+          AUTHORIZED_TAG: ${{ vars.MINFRAME_PUBLICATION_TAG }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          if ($env:AUTHORIZED_TAG -cne $tag -or $env:RELEASE_ID -notmatch '^\d+$') { throw 'Approval mismatch' }
+          $api = "repos/$env:GITHUB_REPOSITORY"
+          $commit = gh api "$api/commits/$tag" --jq .sha
+          if ($LASTEXITCODE -or $commit -cne $env:GITHUB_SHA) { throw 'Tag moved' }
+          $url = "$api/releases/$env:RELEASE_ID"
+          $draft = gh api $url | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$draft.draft -or $draft.tag_name -cne $tag -or
+              $draft.prerelease -ne $tag.Contains('-')) { throw 'Draft mismatch' }
+          $expected = $env:EXPECTED | ConvertFrom-Json -AsHashtable
+          if ($expected.Count -ne 6 -or $draft.assets.Count -ne 6) { throw 'Incomplete draft' }
+          foreach ($asset in $draft.assets) {
+            if ($asset.state -ne 'uploaded' -or !$expected.ContainsKey($asset.name) -or
+                $asset.digest -cne $expected[$asset.name]) { throw 'Unverified asset' }
+            $expected.Remove($asset.name)
+          }
+          if ($expected.Count) { throw 'Missing assets' }
+          gh api --method PATCH $url -F draft=false --silent

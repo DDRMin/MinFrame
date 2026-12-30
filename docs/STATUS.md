@@ -1,5 +1,13 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Licensing and release controls · 2026-12-30
+
+DDRMin chose GPL-3.0-or-later for original code and CC0 for the [listed original graphics](../ARTWORK.md). The [native audit](NATIVE-AUDIT.md) and [release procedure](RELEASE.md) supersede earlier license-selection and draft-only notes. No upload, release, repository setting change, dependency upgrade or WinGet submission occurred. The precise SDK was backed up outside Cargo output on the same drive. Both SDK and app guards refused publication. Static dependency and corresponding-source evidence remains incomplete.
+
+The Windows x64 working tree passed the full build gate with 58 tests. A separate staged source export excluding unrelated edits passed with 55. Both passed all 11 Python tests and verification of 39 locked registry archives and notices. The isolated accessibility test, actionlint, disposable per-user setup and repair, cross-package license comparison and cleanup passed. The isolated SDR smoke reached EOF on D3D11VA and WASAPI with zero reported drops. A private DLL copy with an appended data marker failed before approval, played after approval, then failed on a digest change and after revocation. This does not demonstrate a native rebuild. An offline draft API fixture rejected a changed asset. Hosted approval and publication, native relinking, signing, the clean offline VM and physical HDR remain unverified.
+
+Local evaluation packages include the separate working-tree playback and UI changes. The commits omit those changes. The source ZIP includes the working inputs including the new seek module. Only a clean reviewed tag is eligible for release.
+
 ## Windows distribution · 2026-12-30
 
 The [offline installer and portable ZIP](RELEASE.md) are built locally for evaluation. [ADR 006](decisions/006-windows-packaging.md) records the implementation. No release, upload, public package or WinGet PR was created. The working tree contained separate playback and UI edits. Those are included in the tested local player and excluded from the distribution commits. The inventory records a dirty working tree at packaging time.

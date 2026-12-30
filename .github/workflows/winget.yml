@@ -1,5 +1,6 @@
 name: Prepare WinGet update
 on:
+  workflow_dispatch:
   release:
     types: [published]
 permissions:
@@ -9,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.repository == 'DDRMin/MinFrame' && !github.event.release.prerelease
+    if: github.repository == 'DDRMin/MinFrame' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && !github.event.release.prerelease
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -23,6 +24,8 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Stable tags only' }
+          $state = gh release view $tag --repo $env:GITHUB_REPOSITORY --json isDraft,isPrerelease | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$state -or $state.isDraft -or $state.isPrerelease) { throw 'Expected published stable release' }
           python scripts/release_guard.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $name = "MinFrame-$($tag.Substring(1))-windows-x64-setup.exe"
