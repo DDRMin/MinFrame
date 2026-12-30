@@ -1,4 +1,5 @@
 //! MinFrame Windows entry point.
+#![windows_subsystem = "windows"]
 
 mod desktop;
 mod storage;
@@ -10,6 +11,34 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("level=error message={error:?}");
+            // Explorer launches have no stderr. Keep redirected probes noninteractive.
+            use std::os::windows::io::AsRawHandle;
+            if std::io::stderr().as_raw_handle().is_null()
+                && !env::args_os()
+                    .skip(1)
+                    .take_while(|arg| arg != "--")
+                    .any(|arg| {
+                        matches!(
+                            arg.to_str(),
+                            Some(
+                                "--smoke"
+                                    | "--diagnostics"
+                                    | "--idle-test"
+                                    | "--recover-test"
+                                    | "--profile-memory"
+                            )
+                        )
+                    })
+            {
+                use windows::{
+                    Win32::UI::WindowsAndMessaging::*,
+                    core::{HSTRING, w},
+                };
+                // SAFETY: the synchronous alert borrows both strings only for this call.
+                unsafe {
+                    MessageBoxW(None, &HSTRING::from(error), w!("MinFrame"), MB_ICONERROR);
+                }
+            }
             ExitCode::FAILURE
         }
     }
@@ -51,23 +80,6 @@ fn run() -> Result<(), String> {
     if files.is_empty() && (options.smoke || options.recover || options.idle) {
         return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
     }
-    if let Err(error) = storage::initialize() {
-        if !options.smoke && !options.diagnostics {
-            use windows::{
-                Win32::UI::WindowsAndMessaging::*,
-                core::{HSTRING, w},
-            };
-            // SAFETY: the synchronous alert borrows temporary UTF-16 strings.
-            unsafe {
-                MessageBoxW(
-                    None,
-                    &HSTRING::from(&error),
-                    w!("MinFrame settings"),
-                    MB_ICONERROR,
-                );
-            }
-        }
-        return Err(error);
-    }
+    storage::initialize()?;
     desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())
 }

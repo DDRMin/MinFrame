@@ -70,8 +70,12 @@ def output(*args):
 
 
 def pe(path):
-    run("pwsh", "-NoProfile", "-File", ROOT / "scripts/check-x64.ps1", "-Path", path,
-        *(["-Dll"] if path.suffix.lower() == ".dll" else []))
+    checks = []
+    if path.suffix.lower() == ".dll":
+        checks.append("-Dll")
+    elif path.name in ("minframe.exe", "Uninstall.exe", NAME + "-setup.exe"):
+        checks.append("-Gui")
+    run("pwsh", "-NoProfile", "-File", ROOT / "scripts/check-x64.ps1", "-Path", path, *checks)
 
 
 def dumpbin():

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Path, [switch]$Dll)
+param([Parameter(Mandatory)][string]$Path, [switch]$Dll, [switch]$Gui)
 $ErrorActionPreference = 'Stop'
 $reader = [IO.BinaryReader]::new([IO.File]::OpenRead((Resolve-Path -LiteralPath $Path).Path))
 try {
@@ -13,6 +13,10 @@ try {
     $isDll = ($reader.ReadUInt16() -band 0x2000) -ne 0
     if ($isDll -ne $Dll.IsPresent -or $reader.ReadUInt16() -ne 0x20b) {
         throw "Unexpected image type or optional header in $Path"
+    }
+    if ($Gui) {
+        $reader.BaseStream.Position = $offset + 24 + 68
+        if ($reader.ReadUInt16() -ne 2) { throw "Expected Windows GUI subsystem in $Path" }
     }
     Write-Host "AMD64 PE32+ verified $Path"
 } finally { $reader.Dispose() }

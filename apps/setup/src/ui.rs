@@ -18,6 +18,7 @@ mod paint;
 const CLICK: u32 = WM_APP + 1;
 const UPDATE: u32 = WM_APP + 2;
 const END: u32 = WM_APP + 3;
+const DRAW_FAILED: u32 = WM_APP + 5;
 const REFLOW: u32 = WM_APP + 4;
 const PATH: i32 = 11;
 const ADVANCED: i32 = 12;
@@ -27,7 +28,8 @@ const CANCEL: i32 = 15;
 const LAUNCH: i32 = 16;
 const DARK: isize = 256;
 const OPEN: isize = 512;
-const GLASS: isize = 1024;
+const WIDTH: i32 = 496;
+const FOOTER: i32 = 76;
 const CONTRAST: isize = 2048;
 
 fn child(h: HWND, id: i32) -> HWND {
@@ -51,17 +53,19 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
     let advanced = active && !REMOVE && state & OPEN != 0;
     let done = progress == 100;
     let height = if advanced {
-        434
+        414
     } else if active && !REMOVE {
-        328
+        314
+    } else if active || done {
+        194
     } else {
-        270
+        252
     };
     // SAFETY: all children exist, all sizes are logical units converted once.
     unsafe {
         SetWindowLongPtrW(h, GWLP_USERDATA, state);
         let mut r = RECT {
-            right: s(512),
+            right: s(WIDTH),
             bottom: s(height),
             ..Default::default()
         };
@@ -73,39 +77,50 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
             GetDpiForWindow(h),
         )?;
         let (w, y) = (r.right - r.left, r.bottom - r.top);
-        let flags = if first {
-            SWP_NOZORDER
-        } else {
-            SWP_NOZORDER | SWP_NOMOVE
+        let mut monitor = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut monitor).ok()?;
+        let work = monitor.rcWork;
+        let mut current = RECT::default();
+        GetWindowRect(h, &mut current)?;
+        let position = |start: i32, end: i32, length: i32, at: i32| {
+            let last = (end - length).max(start);
+            if first {
+                start + (last - start) / 2
+            } else {
+                at.clamp(start, last)
+            }
         };
         SetWindowPos(
             h,
             None,
-            (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
-            (GetSystemMetrics(SM_CYSCREEN) - y) / 2,
+            position(work.left, work.right, w, current.left),
+            position(work.top, work.bottom, y, current.top),
             w,
             y,
-            flags,
+            SWP_NOZORDER,
         )?;
         let font = paint::font(s(14), 400);
         let details = active && !REMOVE;
         for (id, x, y, w, b, visible) in [
-            (PATH, 44, 156, 424, 23, details),
-            (ADVANCED, 32, 196, 154, 32, details),
-            (17, 44, 238, 410, 25, advanced),
-            (18, 44, 269, 410, 25, advanced),
-            (19, 44, 300, 410, 25, advanced),
-            (LICENSE, 32, height - 67, 120, 38, active),
+            (PATH, 40, 150, 416, 23, details),
+            (ADVANCED, 22, 190, 144, 32, details),
+            (17, 30, 227, 432, 28, advanced),
+            (18, 30, 258, 432, 28, advanced),
+            (19, 30, 289, 432, 28, advanced),
+            (LICENSE, 20, height - 56, 84, 36, active),
             (
                 CANCEL,
-                if active { 235 } else { 380 },
-                height - 67,
-                100,
-                38,
+                if active { 236 } else { 364 },
+                height - 56,
+                104,
+                36,
                 !done && progress < 90,
             ),
-            (START, 346, height - 67, 134, 38, active || done),
-            (LAUNCH, 36, height - 62, 245, 28, done && !REMOVE),
+            (START, 350, height - 56, 118, 36, active || done),
+            (LAUNCH, 28, height - 53, 236, 30, done && !REMOVE),
         ] {
             let c = child(h, id);
             SendMessageW(
@@ -132,9 +147,9 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
         SetWindowTextW(
             child(h, ADVANCED),
             if advanced {
-                w!("−  Fewer options")
+                w!("Fewer options")
             } else {
-                w!("+  More options")
+                w!("More options")
             },
         )?;
         if done {
@@ -145,15 +160,24 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
     }
 }
 unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    // SAFETY: Windows dispatches synchronously. Only scalar state is retained.
+    // SAFETY: Windows dispatches synchronously on the window owner thread.
     // Defer actions to the outer pump to avoid re-entering transaction logic.
     unsafe {
         match msg {
+            WM_COMMAND
+                if w.0 & 0xffff == PATH as usize
+                    && matches!((w.0 >> 16) as u32, EN_SETFOCUS | EN_KILLFOCUS) =>
+            {
+                let _ = InvalidateRect(Some(h), None, false);
+            }
             WM_COMMAND if w.0 >> 16 == 0 => {
                 let _ = PostMessageW(Some(h), CLICK, WPARAM(w.0 & 65535), LPARAM(0));
             }
             WM_CLOSE => {
                 let _ = PostMessageW(Some(h), CLICK, WPARAM(CANCEL as usize), LPARAM(0));
+            }
+            WM_SETTINGCHANGE | WM_THEMECHANGED => {
+                let _ = PostMessageW(Some(h), REFLOW, WPARAM(0), LPARAM(0));
             }
             WM_DPICHANGED => {
                 let rect = *(l.0 as *const RECT);
@@ -167,6 +191,10 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                     SWP_NOZORDER | SWP_NOSIZE,
                 );
                 let _ = PostMessageW(Some(h), REFLOW, WPARAM(0), LPARAM(0));
+            }
+            WM_NCDESTROY => {
+                paint::release(h);
+                return DefWindowProcW(h, msg, w, l);
             }
             WM_PAINT => paint::window(h),
             WM_ERASEBKGND => return LRESULT(1),
@@ -201,6 +229,7 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             hInstance: instance,
             lpszClassName: class,
             lpfnWndProc: Some(procedure),
+            cbWndExtra: size_of::<isize>() as i32,
             hIcon: LoadIconW(Some(instance), PCWSTR(std::ptr::without_provenance(1)))?,
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..Default::default()
@@ -222,6 +251,8 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             Some(instance),
             None,
         )?;
+        paint::initialize(h)?;
+        let mut icons = paint::Icons::load(h)?;
         let primary = if REMOVE {
             "Uninstall"
         } else if p.previous.is_none() {
@@ -264,6 +295,11 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                 Some(instance),
                 None,
             )?;
+            if id >= LAUNCH {
+                paint::style_checkbox(c)?;
+            } else if !edit {
+                paint::track_button(c)?;
+            }
             if edit {
                 SendMessageW(c, EM_SETLIMITTEXT, Some(WPARAM(190)), None);
                 SendMessageW(
@@ -278,8 +314,7 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             }
         }
         let mut state = paint::theme(h);
-        let motion = state & CONTRAST == 0
-            && UISettings::new().is_ok_and(|s| s.AnimationsEnabled().unwrap_or(false));
+        let mut motion = paint::motion(state);
         let mut shown = 0isize;
         let mut font = layout(h, state, true)?;
         let _ = ShowWindow(h, SW_SHOW);
@@ -295,8 +330,17 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             let checked = |id| SendMessageW(child(h, id), BM_GETCHECK, None, None).0 == 1;
             let mut id = msg.wParam.0 as i32;
             match msg.message {
+                DRAW_FAILED => {
+                    if worker.is_some() {
+                        continue;
+                    }
+                    break Err(invalid(
+                        "Unable to draw setup. Please reopen MinFrame Setup.",
+                    ));
+                }
                 UPDATE => {
-                    let target = msg.wParam.0 as isize;
+                    // The join result, not a progress report, enables Finish.
+                    let target = (msg.wParam.0 as isize).min(99);
                     state = (state & !255) | target;
                     // Ease only up to a milestone already reported by the worker.
                     if motion && target < 100 && SetTimer(Some(h), 1, 16, None) != 0 {
@@ -315,15 +359,19 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                     state = (state & 0xffff) | (shown << 16);
                     SetWindowLongPtrW(h, GWLP_USERDATA, state);
                     let bar = RECT {
-                        left: scale(h, 33),
-                        right: scale(h, 479),
-                        top: scale(h, 160),
-                        bottom: scale(h, 168),
+                        left: scale(h, 26),
+                        right: scale(h, WIDTH - 26),
+                        top: scale(h, 138),
+                        bottom: scale(h, 154),
                     };
                     let _ = InvalidateRect(Some(h), Some(&bar), false);
                     continue;
                 }
-                REFLOW => {}
+                REFLOW => {
+                    state = (state & !(DARK | CONTRAST)) | paint::theme(h);
+                    motion = paint::motion(state);
+                    icons = paint::Icons::load(h)?;
+                }
                 END => {
                     let Some(job): Option<std::thread::JoinHandle<Result<()>>> = worker.take()
                     else {
@@ -335,6 +383,7 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
                     if p.progress || result.is_err() {
                         break result;
                     }
+                    let _ = KillTimer(Some(h), 1);
                     state = (state & !255) | 100;
                 }
                 CLICK | WM_KEYDOWN if msg.message == CLICK || matches!(id, 13 | 27) => {
@@ -436,6 +485,7 @@ pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
             let _ = job.join();
         }
         DestroyWindow(h)?;
+        drop(icons);
         let _ = DeleteObject(font.into());
         writeln!(log, "window closed")?;
         result

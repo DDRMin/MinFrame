@@ -39,7 +39,7 @@ The Windows taskbar button shows a play or pause badge and progress through the 
 
 Balanced is the default. Choose `performance` or `battery-saver` for other profiles. Space toggles pause, Left/Right seek five seconds, Up/Down change volume, Enter or Alt+Enter toggles fullscreen. Use X and C to change speed, Z to alternate with normal speed, and Backspace to start over. F4 closes media. Alt+F4 closes the player. Interactive sessions offer Replay after the last file. A command-line playlist exits at the end unless replaced interactively. Esc first dismisses a menu or clears focus.
 
-Press I for a snapshot or launch with `--diagnostics` for one-second samples on stderr. See [rendering and manual tests](docs/RENDERING.md) and [measured results](docs/BENCHMARKING.md). HDR-on output is experimental and unverified.
+Explorer opens only the player window. Press I for a diagnostic snapshot. To record samples every second, redirect stderr to a file using `./target/x86_64-pc-windows-msvc/release/minframe.exe --diagnostics -- "movie.mkv" 2> player.log`. See [rendering and manual tests](docs/RENDERING.md) and [measured results](docs/BENCHMARKING.md). HDR-on output is experimental and unverified.
 
 [Phase 3](docs/PHASE3.md) includes the 4K60 soak, PresentMon timings, opt-in resource profiling and [OLED test charts](docs/DISPLAY-QUALIFICATION.md). No change to Windows HDR settings is required for SDR tests.
 

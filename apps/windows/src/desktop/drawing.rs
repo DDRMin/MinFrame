@@ -104,7 +104,7 @@ fn load_logo(dc: &ID2D1DeviceContext) -> Result<ID2D1Bitmap1> {
     unsafe {
         let factory: IWICImagingFactory =
             CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
-        let icon = super::window::Icon::load(super::window::APP_ICON, 128)?;
+        let icon = super::window::Icon::load(super::window::APP_ICON, 256)?;
         let bitmap = factory.CreateBitmapFromHICON(icon.0)?;
         let source = WICConvertBitmapSource(&GUID_WICPixelFormat32bppPBGRA, &bitmap)?;
         dc.CreateBitmapFromWicBitmap(&source, None)

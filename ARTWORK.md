@@ -2,7 +2,7 @@
 
 DDRMin applies [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/) to the following original artwork, to the extent DDRMin holds rights. The full dedication and fallback license are in LICENSES/CC0-1.0.txt (also in LICENSES.zip in builds).
 
-- Frosted Glass Play Button.png was generated with ChatGPT by DDRMin. DDRMin confirmed the provenance and authorized the dedication. No assurance of exclusivity or copyrightability is made.
+- Frosted Glass Play Button.png is the replacement artwork supplied by DDRMin. The original image was generated with ChatGPT. The dedication covers DDRMin’s rights in the supplied artwork. No assurance of exclusivity or copyrightability is made.
 - apps/windows/minframe.ico contains the converted icon sizes. apps/windows/playing.ico and paused.ico are project-generated badges. scripts/icons.ps1 records the transformations.
 - The player's and setup's original drawn control shapes, highlights, gradients and other original graphics are included. The implementation code is GPL-3.0-or-later.
 

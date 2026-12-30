@@ -31,6 +31,8 @@ Get-Content ./target/dist/SHA256SUMS.txt | ForEach-Object {
 
 ## Setup, repair and removal
 
+The player and both setup hosts are native Windows GUI executables. The desktop test checks the common DPI icon resources and captures the install, options, progress, completion, removal and removed screens. The redesigned setup window uses native controls, Windows text shaping and antialiased drawing. Its software drawing surface is owned by the window and released before process shutdown. No setup rendering runs in the player.
+
 Run setup as the intended standard user. It defaults to `%LOCALAPPDATA%\Programs\MinFrame`. Enter an unused folder on a trusted local fixed drive. Use a short absolute drive path, at most 190 UTF-16 units. Mapped drives, links, junctions, reserved names, parent traversal, drive roots, % and invalid Windows characters are refused. Never install into a shared writable tree. Use the portable ZIP for removable storage.
 
 Start menu integration is included. Desktop, media registration and Explorer verbs are opt-in. Select defaults in Windows Settings → Apps → Default apps. Registration leaves UserChoice untouched. Rerunning setup repairs or updates in place and keeps the previous options unless changed. Uninstall before moving to another folder. Use Installed apps or `Uninstall.exe`. All ordinary removal preserves `%LOCALAPPDATA%\MinFrame` including shortcuts, appearance, presets and placement. There is no history database or automatic data purge.

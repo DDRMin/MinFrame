@@ -4,8 +4,10 @@ import ctypes as c
 from ctypes import wintypes as w
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import time
@@ -25,6 +27,7 @@ ui.GetDlgItem.restype = w.HWND
 ui.GetDlgItem.argtypes = [w.HWND, c.c_int]
 ui.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
 ui.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
+ui.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
 ui.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
 ui.GetClientRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
 ui.SetProcessDpiAwarenessContext(c.c_void_p(-4))
@@ -117,12 +120,56 @@ def run(exe, *args, expected=0):
     require(result.returncode == expected, f"{exe.name} returned {result.returncode}, expected {expected}")
 
 
+def check_icons(exe, icon):
+    # RC stores each compressed PNG verbatim in the Windows resource section.
+    kind, count = struct.unpack_from("<HH", icon, 2)
+    require(kind == 1, "Invalid icon directory")
+    sizes = set()
+    with exe.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as image:
+        for i in range(count):
+            width, height, size, offset = struct.unpack_from("<BB6xII", icon, 6 + i * 16)
+            png = icon[offset:offset + size]
+            pixels = width or 256
+            require(width == height and len(png) == size and
+                    struct.unpack_from(">II", png, 16) == (pixels, pixels), "Incorrect icon dimensions")
+            require(image.find(png) >= 0, f"{exe.name} is missing its {pixels}px icon")
+            sizes.add(pixels)
+    require({16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 192, 256} <= sizes,
+            "Missing common shell or setup DPI sizes")
+
+
+def wait_for_finish(h):
+    text = c.create_unicode_buffer(48)
+    for _ in range(300):
+        ui.GetWindowTextW(ui.GetDlgItem(h, 14), text, len(text))
+        if text.value == "Finish":
+            time.sleep(.25)
+            return
+        time.sleep(.1)
+    raise RuntimeError("Missing completion screen")
+
+
+def desktop_remove(folder):
+    with subprocess.Popen([folder / "Uninstall.exe"]) as proc:
+        h = window(proc)
+        try:
+            time.sleep(.35)
+            capture(h, "remove")
+            click(h, 14)
+            wait_for_finish(h)
+            capture(h, "removed")
+        finally:
+            ui.PostMessageW(h, 0x10, 0, 0)
+            require(proc.wait(timeout=12) == 0, "Interactive uninstall failed")
+
+
 def desktop_install(folder):
     with subprocess.Popen([SETUP, "/S", "/PROGRESS", f"/D={folder}"]) as proc:
         hwnd = window(proc)
         time.sleep(.12)
         ui.PostMessageW(hwnd, 0x10, 0, 0)
-        require(proc.wait(timeout=30) == 1602 and not folder.exists(), "Unsafe cancellation")
+        code = proc.wait(timeout=30)
+        require(code == 1602 and not folder.exists(), f"Unsafe cancellation, exit {code}")
     clean()
     with subprocess.Popen([SETUP, "/DESKTOP", "/REGISTER", "/CONTEXT", f"/D={folder}"]) as proc:
         h = window(proc)
@@ -136,11 +183,7 @@ def desktop_install(folder):
             click(h, 14)
             time.sleep(.38)
             capture(h, "progress")
-            for _ in range(200):
-                if value(KEY, "InstallLocation"):
-                    break
-                time.sleep(.1)
-            time.sleep(.6)
+            wait_for_finish(h)
             capture(h, "complete")
         finally:
             ui.PostMessageW(h, 0x10, 0, 0)
@@ -158,7 +201,7 @@ def playback(folder, portable, work, clip):
     for exe in [portable / "minframe.exe", folder / "minframe.exe"]:
         result = subprocess.run([exe, "--smoke", clip], env=env, capture_output=True, timeout=45)
         (TARGET / f"smoke-{exe.parent.name}.log").write_bytes(result.stderr)
-        require(result.returncode == 0, "Playback failed")
+        require(result.returncode == 0 and b"event=eof" in result.stderr, "Playback or redirected diagnostics failed")
     with subprocess.Popen([portable / "minframe.exe"], env=env) as other:
         try:
             window(other, "MinFrame.Window")
@@ -223,6 +266,9 @@ def main():
                 require(bool(notices.read(name)), f"Missing {name}")
         with zipfile.ZipFile(DIST / f"{NAME}-source.zip") as source:
             require(source.testzip() is None, "Damaged sources")
+            icon = source.read("MinFrame/apps/windows/minframe.ico")
+            check_icons(SETUP, icon)
+            check_icons(portable / "minframe.exe", icon)
             records = json.loads(source.read("MinFrame/LICENSES/rust/inventory.json"))
             require(records == json.loads((portable / "dependencies.json").read_bytes())["rust"],
                     "Rust inventory differs from the distributed sources")
@@ -251,6 +297,7 @@ def main():
             for file in ("minframe.exe", "libmpv-2.dll", *documents):
                 require(digest(folder / file) == digest(portable / file), "Binary mismatch")
             pe(folder / "Uninstall.exe")
+            check_icons(folder / "Uninstall.exe", icon)
             unexpected = folder / "user.txt"
             unexpected.write_text("preserve")
             run(SETUP, "/S", expected=87)
@@ -281,7 +328,10 @@ def main():
             require(not (shell_folder(16) / "MinFrame.lnk").exists(), "Unexpected desktop shortcut")
             require(value(SHELL) is None and value(PROG) is None, "Unexpected media registrations")
         finally:
-            run(folder / "Uninstall.exe", "/S")
+            if args.desktop:
+                desktop_remove(folder)
+            else:
+                run(folder / "Uninstall.exe", "/S")
             for _ in range(120):
                 if not retired.exists():
                     break

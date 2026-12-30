@@ -1,5 +1,11 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## GUI startup and Windows setup · 2026-12-30
+
+The previously separate seek and UI edits are now tracked in acb8a42. The player uses the Windows GUI subsystem. A detached launch opened the player window without an attached console and redirected smoke output remained readable. Build and packaging checks verify the PE subsystem. The new [icon](ASSETS.md) supplies 27 sizes to the player and setup hosts.
+
+Setup and uninstall use DirectWrite and antialiased Direct2D software drawing on native controls, with DWM handling the outer frame. On Windows 11 at 175% SDR, an initial cancellation returned an incorrect process exit after logging 1602. The window now releases the drawing resources at WM_NCDESTROY. The repeated interactive test passed cancellation, install, repair, both playback modes, removal, retained settings and cleanup. Installed and portable AVC/AAC reached EOF with D3D11VA, WASAPI and zero reported drops. Existing swap-chain and index warnings remain. The full build passed 58 Rust tests, plus 11 Python tests. Additional scaling factors, light and contrast themes, HDR and a clean offline VM remain unqualified. The native distribution block still applies.
+
 ## Licensing and release controls · 2026-12-30
 
 DDRMin chose GPL-3.0-or-later for original code and CC0 for the [listed original graphics](../ARTWORK.md). The [native audit](NATIVE-AUDIT.md) and [release procedure](RELEASE.md) supersede earlier license-selection and draft-only notes. No upload, release, repository setting change, dependency upgrade or WinGet submission occurred. The precise SDK was backed up outside Cargo output on the same drive. Both SDK and app guards refused publication. Static dependency and corresponding-source evidence remains incomplete.

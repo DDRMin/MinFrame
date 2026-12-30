@@ -1,6 +1,15 @@
-//! GDI owner drawing for native buttons, with the system backdrop around the card.
+//! DPI-independent setup artwork. Win32 still owns input, focus and accessibility.
 use super::*;
-use windows::Win32::UI::Accessibility::*;
+use windows::Win32::UI::{
+    Accessibility::*,
+    Shell::{DefSubclassProc, SetWindowSubclass},
+};
+mod canvas;
+use canvas::*;
+
+pub(super) fn motion(state: isize) -> bool {
+    state & CONTRAST == 0 && UISettings::new().is_ok_and(|s| s.AnimationsEnabled().unwrap_or(false))
+}
 
 pub(super) fn theme(h: HWND) -> isize {
     let settings = UISettings::new().ok();
@@ -12,7 +21,7 @@ pub(super) fn theme(h: HWND) -> isize {
         cbSize: size_of::<HIGHCONTRASTW>() as u32,
         ..Default::default()
     };
-    // SAFETY: sized input/output structures live through synchronous policy queries.
+    // SAFETY: sized inputs are borrowed for each synchronous policy query.
     unsafe {
         let _ = SystemParametersInfoW(
             SPI_GETHIGHCONTRAST,
@@ -20,55 +29,100 @@ pub(super) fn theme(h: HWND) -> isize {
             Some(std::ptr::from_mut(&mut hc).cast()),
             Default::default(),
         );
-        if hc.dwFlags.contains(HCF_HIGHCONTRASTON) {
-            return CONTRAST;
-        }
+        let high = hc.dwFlags.contains(HCF_HIGHCONTRASTON);
+        let state = if high {
+            CONTRAST
+        } else if dark {
+            DARK
+        } else {
+            0
+        };
         let attr =
             |key, value: i32| DwmSetWindowAttribute(h, key, std::ptr::from_ref(&value).cast(), 4);
-        let _ = attr(DWMWA_USE_IMMERSIVE_DARK_MODE, dark as i32);
-        let mut state = if dark { DARK } else { 0 };
-        if settings.is_some_and(|s| s.AdvancedEffectsEnabled().unwrap_or(false))
-            && attr(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_TRANSIENTWINDOW.0).is_ok()
-            && DwmExtendFrameIntoClientArea(
-                h,
-                &MARGINS {
-                    cxLeftWidth: scale(h, 12),
-                    cxRightWidth: scale(h, 12),
-                    cyTopHeight: scale(h, 12),
-                    cyBottomHeight: scale(h, 12),
-                },
-            )
-            .is_ok()
-        {
-            state |= GLASS;
-        }
+        let _ = attr(DWMWA_USE_IMMERSIVE_DARK_MODE, (dark && !high) as i32);
+        // DWM owns the outer corners. Extending glass under opaque client paint
+        // leaves black wedges on some Windows builds and during PrintWindow.
+        let glass = !high && settings.is_some_and(|s| s.AdvancedEffectsEnabled().unwrap_or(false));
+        let _ = attr(
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            if glass {
+                DWMSBT_MAINWINDOW
+            } else {
+                DWMSBT_NONE
+            }
+            .0,
+        );
+        let _ = attr(
+            DWMWA_CAPTION_COLOR,
+            if high || glass {
+                -1
+            } else {
+                bgr(palette(state).base).0 as i32
+            },
+        );
         state
     }
 }
-fn palette(state: isize) -> [COLORREF; 6] {
-    if state & CONTRAST != 0 {
-        return [
-            COLOR_WINDOW,
-            COLOR_WINDOW,
-            COLOR_WINDOWTEXT,
-            COLOR_WINDOWTEXT,
-            COLOR_HIGHLIGHT,
-            COLOR_HIGHLIGHTTEXT,
-        ]
-        .map(|c| {
-            // SAFETY: scalar read-only system color lookup.
-            COLORREF(unsafe { GetSysColor(c) })
-        });
+
+struct Icon(HICON);
+impl Icon {
+    fn load(side: i32) -> Result<Self> {
+        // SAFETY: private resource 1 in our executable. Drop owns this handle.
+        unsafe {
+            let instance = HINSTANCE(GetModuleHandleW(None)?.0);
+            let handle = LoadImageW(
+                Some(instance),
+                PCWSTR(std::ptr::without_provenance(1)),
+                IMAGE_ICON,
+                side,
+                side,
+                LR_DEFAULTCOLOR,
+            )?;
+            Ok(Self(HICON(handle.0)))
+        }
     }
-    let colors: [u32; 6] = if state & DARK != 0 {
-        [0x131f2e, 0x213346, 0xf5f8ff, 0xb6c8dc, 0x6bc6ff, 0x0d1016]
-    } else {
-        [0xf8fafd, 0xe7edf4, 0x132335, 0x43576a, 0x006a60, 0xffffff]
-    };
-    colors.map(|n| COLORREF(n.swap_bytes() >> 8))
 }
+impl Drop for Icon {
+    fn drop(&mut self) {
+        // SAFETY: the private icon is no longer used by the window.
+        unsafe {
+            let _ = DestroyIcon(self.0);
+        }
+    }
+}
+
+pub(super) struct Icons([Icon; 2]);
+impl Icons {
+    pub(super) fn load(h: HWND) -> Result<Self> {
+        // SAFETY: synchronous sends replace both icons before releasing the old pair.
+        unsafe {
+            let dpi = GetDpiForWindow(h);
+            let icons = Self([
+                Icon::load(GetSystemMetricsForDpi(SM_CXICON, dpi))?,
+                Icon::load(GetSystemMetricsForDpi(SM_CXSMICON, dpi))?,
+            ]);
+            for (kind, icon) in [ICON_BIG, ICON_SMALL].into_iter().zip(&icons.0) {
+                SendMessageW(
+                    h,
+                    WM_SETICON,
+                    Some(WPARAM(kind as usize)),
+                    Some(LPARAM(icon.0.0 as isize)),
+                );
+            }
+            Ok(icons)
+        }
+    }
+}
+
+pub(super) fn initialize(h: HWND) -> Result<()> {
+    Ok(canvas::attach(h)?)
+}
+pub(super) fn release(h: HWND) {
+    canvas::detach(h);
+}
+
 pub(super) fn font(size: i32, weight: i32) -> HFONT {
-    // SAFETY: caller owns returned GDI font. Negative height selects character size.
+    // SAFETY: the native edit borrows this font until replacement or destruction.
     unsafe {
         CreateFontW(
             -size,
@@ -84,204 +138,340 @@ pub(super) fn font(size: i32, weight: i32) -> HFONT {
             CLIP_DEFAULT_PRECIS,
             CLEARTYPE_QUALITY,
             0,
-            w!("Segoe UI Variable"),
+            w!("Segoe UI"),
         )
     }
 }
-fn rounded(dc: HDC, r: RECT, radius: i32, color: COLORREF) {
-    // SAFETY: use borrowed stock objects and restore both previous selections.
-    unsafe {
-        let pen = SelectObject(dc, GetStockObject(NULL_PEN));
-        let brush = SelectObject(dc, GetStockObject(DC_BRUSH));
-        SetDCBrushColor(dc, color);
-        let _ = RoundRect(dc, r.left, r.top, r.right, r.bottom, radius * 2, radius * 2);
-        SelectObject(dc, brush);
-        SelectObject(dc, pen);
-    }
-}
-fn text(dc: HDC, mut r: RECT, value: &str, size: i32, weight: i32, color: COLORREF, center: bool) {
-    let mut data: Vec<_> = value.encode_utf16().collect();
-    // SAFETY: bounded UTF-16 slice. Deselect the owned font before deletion.
-    unsafe {
-        let f = font(size, weight);
-        let prev = SelectObject(dc, f.into());
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, color);
-        DrawTextW(
-            dc,
-            &mut data,
-            &mut r,
-            DT_SINGLELINE
-                | DT_VCENTER
-                | DT_END_ELLIPSIS
-                | DT_NOPREFIX
-                | if center { DT_CENTER } else { DT_LEFT },
-        );
-        SelectObject(dc, prev);
-        let _ = DeleteObject(f.into());
-    }
-}
+
 pub(super) fn control(h: HWND, dc: HDC, edit: bool) -> LRESULT {
-    // SAFETY: WM_CTLCOLOR supplies a borrowed DC, return a stock brush.
+    // SAFETY: WM_CTLCOLOR supplies a borrowed DC. Return a stock brush.
     unsafe {
         let c = palette(GetWindowLongPtrW(h, GWLP_USERDATA));
-        SetTextColor(dc, c[2]);
-        SetBkColor(dc, c[edit as usize]);
-        SetDCBrushColor(dc, c[edit as usize]);
+        let bg = bgr(if edit { c.field } else { c.base });
+        SetTextColor(dc, bgr(c.ink));
+        SetBkColor(dc, bg);
+        SetDCBrushColor(dc, bg);
         LRESULT(GetStockObject(DC_BRUSH).0 as isize)
     }
 }
+
 pub(super) fn button(h: HWND, d: &DRAWITEMSTRUCT) {
-    let s = |n| scale(h, n);
-    // SAFETY: the WM_DRAWITEM DC and control live for the duration of the callback.
+    let id = d.CtlID as i32;
+    let title = label(d.hwndItem);
+    let focus = d.itemState.0 & ODS_FOCUS.0 != 0 && d.itemState.0 & ODS_NOFOCUSRECT.0 == 0;
+    let pressed = d.itemState.0 & ODS_SELECTED.0 != 0;
+    // SAFETY: this scalar is owned by our button subclass.
+    let hover = unsafe { GetWindowLongPtrW(d.hwndItem, GWLP_USERDATA) != 0 };
+    draw(h, d.hDC, d.rcItem, |a, c, w, b| {
+        let link = id == LICENSE || id == ADVANCED;
+        let primary = id == START;
+        let bg = if id == ADVANCED { c.base } else { c.footer };
+        a.clear(bg);
+        let box_rect = area(2., 2., w - 4., b - 4.);
+        if !link || pressed || hover {
+            let fill = if primary { c.accent } else { c.field };
+            a.panel(box_rect, 6., fill);
+            if !primary {
+                a.stroke(box_rect, 6., c.edge, 0.8);
+            }
+            if pressed || hover {
+                a.tint(
+                    box_rect,
+                    6.,
+                    if primary { c.on } else { c.ink },
+                    if pressed { 0.13 } else { 0.06 },
+                );
+            }
+        }
+        let color = if primary {
+            c.on
+        } else if link {
+            c.link
+        } else {
+            c.ink
+        };
+        let y = if pressed { 1. } else { 0. };
+        if id == ADVANCED {
+            a.chevron(14., b / 2., c.link, title.starts_with("Fewer"));
+            a.text(&title, area(28., y, w - 30., b), 13., color, true, false)?;
+        } else {
+            a.text(
+                &title,
+                area(0., y, w, b),
+                if link { 13. } else { 14. },
+                color,
+                primary,
+                true,
+            )?;
+        }
+        if focus {
+            a.stroke(area(0.8, 0.8, w - 1.6, b - 1.6), 7.5, c.ink, 1.2);
+        }
+        Ok(())
+    });
+}
+
+pub(super) fn track_button(h: HWND) -> Result<()> {
+    // SAFETY: no cross-thread callback or borrowed user data.
     unsafe {
-        let [base, panel, ink, _, accent, on] = palette(GetWindowLongPtrW(h, GWLP_USERDATA));
-        let primary = d.CtlID == START as u32;
-        let dc = d.hDC;
-        let mut r = d.rcItem;
-        SetDCBrushColor(dc, base);
-        FillRect(dc, &r, HBRUSH(GetStockObject(DC_BRUSH).0));
-        if d.itemState.0 & ODS_SELECTED.0 != 0 {
-            let _ = InflateRect(&mut r, -s(2), -s(2));
+        SetWindowSubclass(h, Some(button_proc), 1, 0).ok()?;
+    }
+    Ok(())
+}
+
+unsafe extern "system" fn button_proc(
+    h: HWND,
+    msg: u32,
+    w: WPARAM,
+    l: LPARAM,
+    _: usize,
+    _: usize,
+) -> LRESULT {
+    // SAFETY: the owner-drawn button's user slot stores just its hover bit.
+    // Only invalidate at entry and exit, with no polling or capture.
+    unsafe {
+        if msg == WM_MOUSEMOVE && GetWindowLongPtrW(h, GWLP_USERDATA) == 0 {
+            let mut event = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: h,
+                ..Default::default()
+            };
+            if TrackMouseEvent(&mut event).is_ok() {
+                SetWindowLongPtrW(h, GWLP_USERDATA, 1);
+                let _ = InvalidateRect(Some(h), None, false);
+            }
+        } else if msg == WM_MOUSELEAVE || (msg == WM_SHOWWINDOW && w.0 == 0) {
+            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
+            let _ = InvalidateRect(Some(h), None, false);
         }
-        rounded(dc, r, s(13), if primary { accent } else { panel });
-        text(
-            dc,
-            r,
-            &label(d.hwndItem),
-            s(14),
-            if primary { 600 } else { 400 },
-            if primary { on } else { ink },
-            true,
-        );
-        if d.itemState.0 & ODS_FOCUS.0 != 0 && d.itemState.0 & ODS_NOFOCUSRECT.0 == 0 {
-            let _ = InflateRect(&mut r, -s(4), -s(4));
-            let pen = CreatePen(PS_SOLID, s(1), if primary { on } else { accent });
-            let old = SelectObject(dc, pen.into());
-            let brush = SelectObject(dc, GetStockObject(NULL_BRUSH));
-            let _ = RoundRect(dc, r.left, r.top, r.right, r.bottom, s(19), s(19));
-            SelectObject(dc, brush);
-            SelectObject(dc, old);
-            let _ = DeleteObject(pen.into());
-        }
+        DefSubclassProc(h, msg, w, l)
     }
 }
+
+pub(super) fn style_checkbox(h: HWND) -> Result<()> {
+    // SAFETY: the subclass carries no pointers and lives on the owner thread.
+    unsafe {
+        SetWindowSubclass(h, Some(check_proc), 1, 0).ok()?;
+    }
+    Ok(())
+}
+
+unsafe extern "system" fn check_proc(
+    h: HWND,
+    msg: u32,
+    w: WPARAM,
+    l: LPARAM,
+    _: usize,
+    _: usize,
+) -> LRESULT {
+    // SAFETY: retain the standard checkbox behavior and state. Each DC is
+    // borrowed from Windows for this message only.
+    unsafe {
+        match msg {
+            WM_ERASEBKGND => return LRESULT(1),
+            WM_PRINTCLIENT | WM_PAINT => {
+                let Ok(parent) = GetParent(h) else {
+                    return DefSubclassProc(h, msg, w, l);
+                };
+                let mut ps = PAINTSTRUCT::default();
+                let dc = if msg == WM_PAINT {
+                    BeginPaint(h, &mut ps)
+                } else {
+                    HDC(w.0 as *mut _)
+                };
+                let mut rect = RECT::default();
+                let _ = GetClientRect(h, &mut rect);
+                let name = label(h);
+                let checked = SendMessageW(h, BM_GETCHECK, None, None).0 == 1;
+                let focus =
+                    GetFocus() == h && SendMessageW(h, WM_QUERYUISTATE, None, None).0 & 1 == 0;
+                let launch = GetDlgCtrlID(h) == LAUNCH;
+                draw(parent, dc, rect, |a, c, width, height| {
+                    a.clear(if launch { c.footer } else { c.base });
+                    let cy = height / 2.;
+                    let square = area(3., cy - 8., 16., 16.);
+                    if checked {
+                        a.panel(square, 4., c.accent);
+                        a.check(11., cy, c.on);
+                    } else {
+                        a.stroke(square, 4., c.muted, 1.1);
+                    }
+                    if focus {
+                        a.stroke(area(0.5, cy - 10.5, 21., 21.), 5., c.ink, 1.);
+                    }
+                    a.text(
+                        &name,
+                        area(28., 0., width - 28., height),
+                        13.5,
+                        c.ink,
+                        false,
+                        false,
+                    )
+                });
+                if msg == WM_PAINT {
+                    let _ = EndPaint(h, &ps);
+                }
+                return LRESULT(0);
+            }
+            _ => {}
+        }
+        let result = DefSubclassProc(h, msg, w, l);
+        if matches!(
+            msg,
+            WM_SETFOCUS | WM_KILLFOCUS | BM_SETCHECK | BM_SETSTATE | WM_UPDATEUISTATE
+        ) {
+            let _ = InvalidateRect(Some(h), None, false);
+        }
+        result
+    }
+}
+
+fn heading(progress: i32, action: &str) -> (String, String) {
+    if progress == 100 {
+        if REMOVE {
+            (
+                "MinFrame removed".into(),
+                "Your settings and presets have been kept.".into(),
+            )
+        } else {
+            (
+                "MinFrame is ready".into(),
+                "You can open it from the Start menu.".into(),
+            )
+        }
+    } else if progress > 0 {
+        let title = match action {
+            "Repair" => "Repairing MinFrame",
+            "Update" => "Updating MinFrame",
+            "Uninstall" => "Removing MinFrame",
+            _ => "Installing MinFrame",
+        };
+        let status = match progress {
+            1..=5 => "Checking the installation folder",
+            6..=15 => "Unpacking the player and media library",
+            16..=65 => "Verifying the extracted files",
+            66..=80 => "Checking for running players",
+            _ if REMOVE => "Removing files and shortcuts",
+            _ => "Updating shortcuts and settings",
+        };
+        (title.into(), status.into())
+    } else if REMOVE {
+        (
+            "Uninstall MinFrame?".into(),
+            "Your settings and presets will be kept.".into(),
+        )
+    } else {
+        (
+            format!("{action} MinFrame"),
+            format!("Media player for Windows 11   ·   v{VERSION}"),
+        )
+    }
+}
+
 pub(super) fn window(h: HWND) {
-    let s = |n| scale(h, n);
-    let rect = |x, y, w, b| RECT {
-        left: s(x),
-        top: s(y),
-        right: s(x + w),
-        bottom: s(y + b),
-    };
-    // SAFETY: each paint pairs Begin/EndPaint. The shared icon is module-owned.
+    // SAFETY: one synchronous paint on the owner thread. The icon is owned
+    // only for the blit and always released after DrawIconEx.
     unsafe {
         let state = GetWindowLongPtrW(h, GWLP_USERDATA);
         let progress = (state & 255) as i32;
-        let [base, panel, ink, muted, accent, _] = palette(state);
+        let (title, subtitle) = heading(progress, &label(child(h, START)));
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(h, &mut ps);
-        let mut bounds = RECT::default();
-        let _ = GetClientRect(h, &mut bounds);
-        SetDCBrushColor(
-            dc,
-            if state & GLASS != 0 {
-                COLORREF(0)
-            } else {
-                base
-            },
-        );
-        FillRect(dc, &bounds, HBRUSH(GetStockObject(DC_BRUSH).0));
-        let _ = InflateRect(&mut bounds, -s(12), -s(12));
-        rounded(dc, bounds, s(22), base);
-        if let Ok(icon) = LoadImageW(
-            GetModuleHandleW(None).ok().map(|m| HINSTANCE(m.0)),
-            PCWSTR(std::ptr::without_provenance(1)),
-            IMAGE_ICON,
-            s(68),
-            s(68),
-            LR_SHARED,
-        ) {
+        let mut rect = RECT::default();
+        let _ = GetClientRect(h, &mut rect);
+        let entry = GetFocus() == child(h, PATH);
+        draw(h, dc, rect, |a, c, w, b| {
+            let footer = b - FOOTER as f32;
+            a.clear(c.base);
+            if state & CONTRAST == 0 {
+                a.sky(w, c.glow)?;
+                a.wave(w - 70., 55., c.link);
+            }
+            a.text(
+                &title,
+                area(108., 23., w - 125., 35.),
+                23.,
+                c.ink,
+                true,
+                false,
+            )?;
+            a.text(
+                &subtitle,
+                area(109., 59., w - 125., 23.),
+                13.,
+                c.muted,
+                false,
+                false,
+            )?;
+            if progress == 0 && !REMOVE {
+                a.text(
+                    "Installation folder",
+                    area(28., 106., 230., 24.),
+                    13.,
+                    c.ink,
+                    true,
+                    false,
+                )?;
+                a.text(
+                    "Only for this account",
+                    area(339., 106., 138., 24.),
+                    12.,
+                    c.muted,
+                    false,
+                    false,
+                )?;
+                let input = area(28., 140., w - 56., 40.);
+                a.panel(input, 7., c.field);
+                a.stroke(
+                    input,
+                    7.,
+                    if entry { c.accent } else { c.edge },
+                    if entry { 1.5 } else { 1. },
+                );
+                a.text(
+                    "Start menu shortcut included",
+                    area(292., 190., 188., 32.),
+                    12.,
+                    c.muted,
+                    false,
+                    false,
+                )?;
+            } else if (1..100).contains(&progress) {
+                let bar = area(28., 143., w - 56., 5.);
+                a.panel(bar, 2.5, c.field);
+                let width = (w - 56.) * (state >> 16) as f32 / 100.;
+                if width > 0. {
+                    a.panel(area(28., 143., width, 5.), 2.5, c.accent);
+                }
+                a.text(
+                    &format!("{progress}%"),
+                    area(w - 84., 108., 56., 24.),
+                    13.,
+                    c.ink,
+                    true,
+                    true,
+                )?;
+            }
+            a.panel(area(0., footer, w, b - footer), 0., c.footer);
+            a.panel(area(0., footer, w, 0.65), 0., c.edge);
+            Ok(())
+        });
+        let size = scale(h, 64);
+        if ps.rcPaint.top < scale(h, 90)
+            && let Ok(icon) = Icon::load(size)
+        {
             let _ = DrawIconEx(
                 dc,
-                s(27),
-                s(25),
-                HICON(icon.0),
-                s(68),
-                s(68),
+                scale(h, 27),
+                scale(h, 22),
+                icon.0,
+                size,
+                size,
                 0,
                 None,
                 DI_NORMAL,
             );
-        }
-        text(
-            dc,
-            rect(106, 30, 220, 36),
-            "MinFrame",
-            s(26),
-            600,
-            ink,
-            false,
-        );
-        text(
-            dc,
-            rect(360, 34, 115, 26),
-            &format!("v{VERSION}"),
-            s(13),
-            500,
-            muted,
-            true,
-        );
-        text(
-            dc,
-            rect(107, 66, 375, 23),
-            "A native video and audio player for Windows 11",
-            s(14),
-            400,
-            muted,
-            false,
-        );
-        if progress == 0 && !REMOVE {
-            text(
-                dc,
-                rect(33, 115, 440, 26),
-                "Install for this account",
-                s(14),
-                600,
-                ink,
-                false,
-            );
-            rounded(dc, rect(32, 146, 448, 42), s(11), panel);
-            text(
-                dc,
-                rect(195, 195, 282, 33),
-                "Includes a Start menu shortcut",
-                s(13),
-                400,
-                muted,
-                true,
-            );
-        } else {
-            let status = match progress {
-                0 => "Uninstall MinFrame and keep your settings?",
-                1..=5 => "Checking installation folder",
-                6..=15 => "Unpacking the player and media library",
-                16..=65 => "Verifying extracted files",
-                66..=80 => "Checking for running players",
-                81..=99 => "Updating Windows shortcuts and settings",
-                _ if REMOVE => "MinFrame removed. Your settings are saved.",
-                _ => "MinFrame is ready.",
-            };
-            text(dc, rect(34, 117, 446, 32), status, s(17), 600, ink, false);
-            if progress > 0 {
-                rounded(dc, rect(34, 161, 444, 6), s(3), panel);
-                let amount = if progress == 100 {
-                    100
-                } else {
-                    (state >> 16) as i32
-                };
-                rounded(dc, rect(34, 161, 444 * amount / 100, 6), s(3), accent);
-            }
         }
         let _ = EndPaint(h, &ps);
     }

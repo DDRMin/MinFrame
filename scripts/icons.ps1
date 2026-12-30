@@ -6,7 +6,7 @@ function Write-MinFrameIcon([string]$Name, [int[]]$Sizes, [string[]]$InputArgs, 
     $streams = foreach ($size in $Sizes) { '-map'; '0:v' }
     $filters = for ($i = 0; $i -lt $Sizes.Length; $i++) {
         "-filter:v:$i"
-        "$Filter,scale=$($Sizes[$i]):-1:flags=lanczos,format=rgba"
+        "$Filter,format=gbrap,premultiply=inplace=1,scale=$($Sizes[$i]):-1:flags=lanczos,unpremultiply=inplace=1,format=rgba"
     }
     & ffmpeg -v error -y @InputArgs @streams @filters -c:v png "$PSScriptRoot\..\apps\windows\$Name.ico"
     if ($LASTEXITCODE -ne 0) { throw "Could not encode $Name.ico" }
@@ -14,8 +14,9 @@ function Write-MinFrameIcon([string]$Name, [int[]]$Sizes, [string[]]$InputArgs, 
 
 # Keep the entire glass rim while removing the unused transparent border.
 $small = 16,20,24,28,32,36,40,42,48,56,64
-Write-MinFrameIcon 'minframe' ($small + @(72,80,96,128,192,256)) @('-i',$Source) 'crop=832:832:208:216'
+Write-MinFrameIcon 'minframe' ($small + @(72,80,88,96,104,112,120,128,144,160,176,192,208,224,240,256)) @('-i',$Source) 'crop=880:880:182:200'
 
+# The small overlay artwork is independent of the main application resource.
 # Signed distances to a triangle and two bars in a 256px square.
 # Supersample a pale face and dark keyline for legibility over light and dark icons.
 $shapes = @{
