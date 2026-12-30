@@ -110,7 +110,7 @@ fn load_logo(dc: &ID2D1DeviceContext) -> Result<ID2D1Bitmap1> {
         dc.CreateBitmapFromWicBitmap(&source, None)
     }
 }
-fn color(rgb: u32, alpha: f32) -> D2D1_COLOR_F {
+pub(super) fn color(rgb: u32, alpha: f32) -> D2D1_COLOR_F {
     D2D1_COLOR_F {
         r: (rgb >> 16) as f32 / 255.,
         g: ((rgb >> 8) & 255) as f32 / 255.,
@@ -456,7 +456,7 @@ impl Canvas<'_> {
         } else if matches!(n.face, Face::Pill(false)) || filled && matches!(n.face, Face::Icon(_)) {
             self.shape(r.inset(1.), radius, c.text, 0.11, 0.)
         }
-        if !matches!(n.face, Face::Slider(..)) {
+        if !matches!(n.face, Face::Slider(..) | Face::OpenMedia) {
             let focused = if kind == Kind::Popup {
                 self.feedback.weight(n.action, 1)
             } else {
@@ -472,7 +472,11 @@ impl Canvas<'_> {
             );
         }
         if focus {
-            self.shape(feedback, radius, c.focus, 1., 1.8)
+            if matches!(n.face, Face::OpenMedia) {
+                self.shape(r.inset(4.), 8., c.focus, 1., 1.8);
+            } else {
+                self.shape(feedback, radius, c.focus, 1., 1.8)
+            }
         }
         let fg = if primary && !liquid && a.get(Key::Icons) != 1 {
             c.ink
@@ -480,7 +484,7 @@ impl Canvas<'_> {
             c.text
         };
         match &n.face {
-            Face::Settings(_) => {}
+            Face::Settings(_) | Face::OpenMedia => {}
             Face::CaptionLogo | Face::Brand => {
                 let side = r.w.min(r.h);
                 let Some(logo) = &self.painter.logo else {

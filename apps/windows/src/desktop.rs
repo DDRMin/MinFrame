@@ -187,14 +187,16 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
     let mut front = Frontend::new(&settings, &files, options.diagnostics);
     let mut active = !files.is_empty();
     let mut failure = None;
+    let mut selected = false;
     'playlist: loop {
+        let mut awaiting_start = std::mem::take(&mut selected);
         let opened = Instant::now();
         transport.state = if active { State::Loading } else { State::Ended };
         transport.seek_confirmed = false;
         transport.reset = false;
         let mut initial = session.view.presents().ok();
         if active {
-            front.start(index, &window)?;
+            front.start(index, &window, awaiting_start)?;
             session.player.open(&files[index])?;
         } else {
             front.ui.dismiss();
@@ -265,16 +267,19 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
             match request {
                 Request::Quit => return Ok(()),
                 Request::Open(_) | Request::Select(_) | Request::Stop => {
-                    interactive = true;
-                    if active {
-                        // Manual replacement cancels the old client, including a slow open.
-                        // It cannot deliver an old END_FILE into the new queue.
-                        front.reset_view();
-                        drop(session);
-                        session = Session::new(&window, &settings, output, &profile)?;
-                    }
+                    let replace = active;
                     match request {
-                        Request::Open(next) => {
+                        Request::Open(paths) => {
+                            let next = match front.selection(paths, &window, &mut session) {
+                                Ok(next) => next,
+                                Err(e) => {
+                                    eprintln!("event=selection_error error={e:?}");
+                                    shell::alert(window.hwnd, &e.to_string());
+                                    notify(window.hwnd.0 as usize);
+                                    continue;
+                                }
+                            };
+                            selected = true;
                             files = next.files;
                             index = next.current;
                             active = true
@@ -288,6 +293,14 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                             front.ui.stage = Stage::Idle;
                             active = false
                         }
+                    }
+                    interactive = true;
+                    if replace {
+                        // Manual replacement cancels the old client, including a slow open.
+                        // It cannot deliver an old END_FILE into the new queue.
+                        front.reset_view();
+                        drop(session);
+                        session = Session::new(&window, &settings, output, &profile)?;
                     }
                     front.playlist(&files);
                     transport.restore = None;
@@ -370,6 +383,9 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                         }
                         match event {
                             Event::Restart => {
+                                // FILE_LOADED can precede decoded output. Keep the
+                                // selection feedback until playback actually starts.
+                                awaiting_start = false;
                                 profile.record("restart");
                                 let elapsed = start.elapsed().as_millis();
                                 eprintln!(
@@ -471,7 +487,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                         front.ui.dismiss();
                         front.suppress(&window);
                     }
-                    if dirty && !waiting {
+                    if dirty && !waiting && !awaiting_start {
                         front.sync(&transport, player);
                     }
                 }

@@ -25,7 +25,9 @@ Use PowerShell from the project root with stable Rust MSVC x64, MSVC Build Tools
 .\target\x86_64-pc-windows-msvc\release\minframe.exe
 ```
 
-Choose Open file, open a folder, drop local media onto the window or pass quoted local paths at launch. Use **Ctrl+O** to replace the playlist. **F5** opens Settings. Choose [Keyboard shortcuts](docs/SHORTCUTS.md) or press **Shift+F9**. Fresh installs use Liquid Glass, Wide controls and the custom title bar. With an existing profile, select **Liquid Glass** and **Wide** for the chapter timeline and centered skip controls. **Floating** keeps the earlier ring around Play. Right-click or press the Menu key for tracks, chapters, output selection, frame export and more. **F9** recovers hidden controls. Changes to [appearance](docs/APPEARANCE.md) persist separately from playback profiles.
+Click the start screen or drop a local file or folder onto it. In the Windows picker, open a file normally, highlight a folder and choose **Open selected folder**, or browse into it and choose **Open current folder**. **Ctrl+O** reopens this picker and **F2** opens the folder-only picker. You can also pass quoted local paths at launch.
+
+**F5** opens Settings. Choose [Keyboard shortcuts](docs/SHORTCUTS.md) or press **Shift+F9**. Fresh installs use Liquid Glass, Wide controls and the custom title bar. With an existing profile, select **Liquid Glass** and **Wide** for the chapter timeline and centered skip controls. **Floating** keeps the earlier ring around Play. Right-click or press the Menu key for tracks, chapters, output selection, frame export and more. **F9** recovers hidden controls. Changes to [appearance](docs/APPEARANCE.md) persist separately from playback profiles.
 
 Open a single video to build a playlist from related videos in its folder. MinFrame recognizes names such as `Show S01E02`, `Show 1x02`, `Lesson - 02` and `Film - Intro`. Playback starts on the file you chose and continues in episode order. Open **Playlist** to jump to an earlier or later file. Explicit multi-file selections keep their order. Discovery skips folders with more than 4,096 entries.
 

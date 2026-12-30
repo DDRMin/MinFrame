@@ -35,10 +35,13 @@ fn interactions(p: &Panel, u: &Ui) -> States {
             .find(|action| action.menu() == Some(pop.menu));
         return [None, None, None, trigger];
     }
+    // The start surface has keyboard focus feedback only. Avoid repainting
+    // the window on pointer entry and during the modal picker.
+    let pointer = |a: &Action| !(u.stage == Stage::Idle && *a == Action::Open);
     [
-        u.hover.filter(|_| u.a.on(Key::Hover)),
+        u.hover.filter(pointer).filter(|_| u.a.on(Key::Hover)),
         u.focus,
-        u.pressed,
+        u.pressed.filter(pointer),
         None,
     ]
     .map(|a| a.filter(|v| p.nodes.iter().any(|n| n.action == Some(*v))))
@@ -63,7 +66,9 @@ impl Feedback {
     }
 }
 mod motion;
+mod ripple;
 use motion::{Morph, Reveal};
+use ripple::Ripple;
 
 struct Layer {
     group: IDCompositionVisual,
@@ -74,6 +79,7 @@ struct Layer {
     palette: Palette,
     states: States,
     motion: bool,
+    ripple: Option<Ripple>,
     reveal: Reveal,
     preview: Option<Material>,
     exit: Option<Instant>,
@@ -177,8 +183,16 @@ impl Layer {
             ink.SetOffsetX2(area.x * s)?;
             ink.SetOffsetY2(area.y * s)?;
             group.AddVisual(&ink, false, None)?;
+            let ripple = Ripple::for_panel(p, u);
+            if let Some(wave) = ripple {
+                match wave.visual(d, factory, s) {
+                    Ok(visual) => group.AddVisual(&visual, false, None)?,
+                    Err(e) => eprintln!("event=ripple_fallback error={e:?}"),
+                }
+            }
             Ok(Self {
                 group,
+                ripple,
                 surface,
                 panel: p.clone(),
                 style: u.a.clone(),
@@ -316,6 +330,7 @@ impl Overlay {
                         || (l.style.get(Key::Layout) == u.a.get(Key::Layout)
                             && l.style.get(Key::Radius) == u.a.get(Key::Radius)))
                     && !navigate
+                    && l.ripple == Ripple::for_panel(p, u)
                     && l.panel.bounds == p.bounds
                     && l.panel.material == p.material
                     && l.panel.radius == p.radius

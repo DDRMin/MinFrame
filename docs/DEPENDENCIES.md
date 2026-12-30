@@ -14,6 +14,8 @@ The [input system](SHORTCUTS.md) reuses windows-rs, serde, TOML and the existing
 
 ## Native interface
 
+The combined media picker uses the existing windows-rs package with `Win32_System_SystemServices` enabled for filesystem and folder attributes. The ripple uses the existing Direct2D and DirectComposition interfaces. No additional runtime files are required.
+
 The Windows SDK x64 resource compiler embeds the [app icon](ASSETS.md) during the build. The runtime uses Windows Imaging Component to convert the embedded icon to premultiplied BGRA for Direct2D. No image decoder or other DLL was added to the package.
 
 The Windows package now depends directly on the locked windows-core and windows-numerics packages for COM implementations and transforms. windows-rs features cover Direct2D, DirectWrite, DirectComposition, DWM, Windows.UI.ViewManagement, UI Automation and shell dialogs. The shared model enables TOML serialization. No change to the playback engine, native redistribution set or ISA baseline. [System font and icon inventory](ASSETS.md).

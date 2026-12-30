@@ -158,28 +158,87 @@ impl Ui {
     }
     fn home(&self, w: f32, h: f32) -> Panel {
         let mut p = panel(Kind::Home, Rect::new(0., 0., w, h), 0., Material::Solid);
+        let top = if self.a.on(Key::Chrome) && !self.fullscreen {
+            CAPTION_HEIGHT
+        } else {
+            0.
+        };
+        if matches!(self.stage, Stage::Idle | Stage::Loading) {
+            self.start_content(&mut p, Rect::new(0., top, w, h - top));
+        } else {
+            self.playback_result(&mut p, w, h);
+        }
+        p.add(
+            Rect::new(w - 48., top + 8., 40., 36.),
+            "Settings",
+            Face::Icon(icon(Button::Settings, self)),
+            Some(Button::Settings.into()),
+        );
+        p
+    }
+    fn start_content(&self, p: &mut Panel, area: Rect) {
+        let loading = self.stage == Stage::Loading;
+        if !loading {
+            // First in tab order, behind Settings in reverse hit-test order.
+            p.add(
+                area,
+                "Open file or folder",
+                Face::OpenMedia,
+                Some(Action::Open),
+            );
+        }
+        let x = area.w * 0.5;
+        let compact = area.h < 232.;
+        let side = if compact { 36. } else { 58. };
+        let gap = if compact { 2. } else { 8. };
+        let title_h = if compact { 29. } else { 40. };
+        let height = side + gap + title_h + 28.;
+        let mut y = area.y + (area.h - height) * 0.5;
+        if loading {
+            y = y.min(area.y + area.h - height - 46.).max(area.y);
+        }
+        p.add(
+            Rect::new(x - side * 0.5, y, side, side),
+            "MinFrame",
+            Face::Brand,
+            None,
+        );
+        y += side + gap;
+        p.text(
+            Rect::new(12., y, area.w - 24., title_h),
+            "MinFrame",
+            if compact || area.w <= 360. { 21. } else { 29. },
+            true,
+            true,
+        );
+        y += title_h;
+        p.text(
+            Rect::new(12., y, area.w - 24., 28.),
+            if loading {
+                "Opening media…"
+            } else {
+                "Click or Drop to open media"
+            },
+            13.,
+            true,
+            false,
+        );
+        if loading {
+            p.add(
+                Rect::new(x - 56., y + 34., 112., 32.),
+                "Cancel",
+                Face::Pill(false),
+                Some(Action::Stop),
+            );
+        }
+    }
+    fn playback_result(&self, p: &mut Panel, w: f32, h: f32) {
         let x = w / 2.;
         let y = h / 2. + 5.;
-        let (title, sub, action, button) = match self.stage {
-            Stage::Loading => ("Opening media", self.title.as_str(), Action::Stop, "Cancel"),
-            Stage::Error => (
-                "Couldn’t play this file",
-                self.error.as_str(),
-                Action::Replay,
-                "Retry",
-            ),
-            Stage::Ended => (
-                "Playback finished",
-                self.title.as_str(),
-                Action::Replay,
-                "Replay",
-            ),
-            _ => (
-                "MinFrame",
-                "Drop a video here or choose a local file",
-                Action::Open,
-                "Open file",
-            ),
+        let (title, sub, button) = if self.stage == Stage::Error {
+            ("Couldn’t play this file", self.error.as_str(), "Retry")
+        } else {
+            ("Playback finished", self.title.as_str(), "Replay")
         };
         if h > 310. {
             p.add(
@@ -202,38 +261,14 @@ impl Ui {
             Rect::new(x - width - 5., y + 35., width, 38.),
             button,
             Face::Pill(true),
-            Some(action),
+            Some(Action::Replay),
         );
         p.add(
             Rect::new(x + 5., y + 35., width, 38.),
-            if action == Action::Open {
-                "Open folder"
-            } else {
-                "Open file"
-            },
+            "Open file",
             Face::Pill(false),
-            Some(if action == Action::Open {
-                Action::Folder
-            } else {
-                Action::Open
-            }),
+            Some(Action::Open),
         );
-        p.add(
-            Rect::new(
-                w - 48.,
-                if self.a.on(Key::Chrome) && !self.fullscreen {
-                    38.
-                } else {
-                    8.
-                },
-                40.,
-                36.,
-            ),
-            "Settings",
-            Face::Icon(icon(Button::Settings, self)),
-            Some(Button::Settings.into()),
-        );
-        p
     }
     fn transport_bounds(&self, w: f32, h: f32) -> Rect {
         let a = &self.a;
@@ -457,7 +492,7 @@ impl Ui {
     fn tip(&self, w: f32, h: f32) -> Option<Panel> {
         let a = self.hover?;
         let n = self.frame.node(a)?;
-        if !self.a.on(Key::Tips) && !a.slider() {
+        if matches!(n.face, Face::OpenMedia) || !self.a.on(Key::Tips) && !a.slider() {
             return None;
         }
         let s = match a {

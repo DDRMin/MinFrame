@@ -1,5 +1,7 @@
 # Motion and visibility
 
+After a file or folder pick or drop, three staggered ripples expand and fade around the logo. DirectComposition [repeats the curves](https://learn.microsoft.com/en-us/windows/win32/api/dcompanimation/nf-dcompanimation-idcompositionanimation-addrepeat) on a shared radial gradient until playback starts or the loading screen closes. Each wave takes 1.65 seconds at normal speed. Playback never waits for a wave to finish. Reduced motion, Off, disabled system animations, high contrast and Battery Saver keep the loading text and Cancel control still.
+
 The main play/pause control uses two filled Direct2D paths. Their quadratic corners touch to form the play triangle, then separate and round into pause bars. The 240 ms transition follows elapsed time. A reversal samples the current shape and shortens the remaining duration. New panels start at the current state. The transport surface updates while the shape changes. No video readback or mpv redraw is needed.
 
 DirectComposition runs popup opacity, scale and vertical movement together. At normal speed a popup grows from 94.5% at the invoking control and travels up to seven logical units over 230 ms. The group includes both the clipped video backdrop and foreground. A page change brings in the next page over 175 ms and retains at most one departing page for 125 ms, outside hit testing and accessibility. The full Appearance workspace fades in place. Battery Saver and Reduced omit popup displacement and scaling.

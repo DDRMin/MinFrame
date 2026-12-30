@@ -1,5 +1,78 @@
 use super::*;
 
+#[test]
+fn start_screen_centers_content_and_keeps_controls_above_the_open_target() {
+    let mut ui = Ui::new(Appearance::fresh(), Policy::default());
+    for (w, h, chrome, full) in [
+        (626., 380., 1, false),
+        (264., 190., 2, false),
+        (800., 520., 0, false),
+        (1920., 1080., 1, true),
+    ] {
+        ui.a.set(Key::Chrome, chrome);
+        ui.set_fullscreen(full);
+        ui.hover = Some(Action::Open);
+        ui.layout(w, h);
+        let top = if chrome != 0 && !full {
+            CAPTION_HEIGHT
+        } else {
+            0.
+        };
+        let panel = &ui.frame.panels[0];
+        assert!(panel.nodes.iter().all(|n| !matches!(n.face, Face::Pill(_))));
+        assert!(!ui.frame.panels.iter().any(|p| p.kind == Kind::Tip));
+        let brand = panel
+            .nodes
+            .iter()
+            .find(|n| n.face == Face::Brand)
+            .unwrap()
+            .rect;
+        let prompt = panel
+            .nodes
+            .iter()
+            .find(|n| n.label == "Click or Drop to open media")
+            .unwrap()
+            .rect;
+        assert_eq!(brand.y + prompt.y + prompt.h, h + top);
+        for r in [brand, prompt] {
+            assert_eq!(r.x + r.w * 0.5, w * 0.5);
+            assert_eq!(ui.frame.hit((w * 0.5, r.y + 1.)), Some(Action::Open));
+        }
+        assert_eq!(ui.frame.hit((2., h - 2.)), Some(Action::Open));
+        assert_eq!(
+            ui.frame.hit((w - 22., top + 20.)),
+            Some(Button::Settings.into())
+        );
+        if top > 0. {
+            assert_eq!(ui.frame.hit((40., 10.)), None);
+            assert_eq!(ui.frame.hit((w - 12., 10.)), Some(Action::Close));
+        }
+        assert_eq!(
+            ui.frame.focusables().next().unwrap().action,
+            Some(Action::Open)
+        );
+    }
+}
+
+#[test]
+fn loading_is_cancellable_and_does_not_reopen_the_picker() {
+    let mut ui = Ui::new(Appearance::fresh(), Policy::default());
+    ui.stage = Stage::Loading;
+    for (w, h) in [(264., 190.), (626., 380.)] {
+        ui.layout(w, h);
+        assert!(ui.frame.node(Action::Open).is_none());
+        let cancel = ui.frame.node(Action::Stop).unwrap().rect;
+        assert!(cancel.y + cancel.h <= h);
+        assert_eq!(ui.frame.hit((w * 0.5, cancel.y + 1.)), Some(Action::Stop));
+    }
+    for stage in [Stage::Error, Stage::Ended] {
+        ui.stage = stage;
+        ui.layout(626., 380.);
+        assert!(ui.frame.node(Action::Replay).is_some());
+        assert_eq!(ui.frame.node(Action::Open).unwrap().face, Face::Pill(false));
+    }
+}
+
 fn player() -> Ui {
     let mut u = Ui::new(Appearance::default(), Policy::default());
     u.stage = Stage::Playing;

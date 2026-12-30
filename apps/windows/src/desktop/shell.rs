@@ -1,4 +1,5 @@
 //! Native dialogs, user appearance store and OS accessibility preferences.
+mod media_dialog;
 use super::{Playlist, Result, playlist};
 use player_core::{Media, ui::*};
 use std::{
@@ -160,13 +161,16 @@ pub fn pick(hwnd: HWND, purpose: Purpose, base: Option<&Path>) -> Result<Option<
                 SHCreateItemFromParsingName(&HSTRING::from(dir.as_os_str()), None)?;
             d.SetFolder(&item)?;
         }
-        if let Err(e) = d.Show(Some(hwnd)) {
-            if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {
-                return Ok(None);
-            }
-            return Err(e.into());
-        }
-        let name = d.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let result = if purpose == Purpose::Media {
+            media_dialog::show(&d, hwnd)
+        } else {
+            d.Show(Some(hwnd)).and_then(|()| d.GetResult())
+        };
+        let item = match result {
+            Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+            other => other?,
+        };
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;
         let path = PathBuf::from(OsString::from_wide(name.as_wide()));
         CoTaskMemFree(Some(name.0.cast()));
         if path.to_string_lossy().starts_with(r"\\") {
@@ -233,7 +237,7 @@ pub fn media(paths: Vec<PathBuf>) -> Result<Playlist> {
         Playlist::explicit(files)
     })
 }
-pub fn dropped(drop: HDROP) -> Result<Playlist> {
+pub fn dropped(drop: HDROP) -> Vec<PathBuf> {
     let mut paths = vec![];
     // SAFETY: WM_DROPFILES transfers the drop handle. Copy paths before DragFinish.
     unsafe {
@@ -246,7 +250,7 @@ pub fn dropped(drop: HDROP) -> Result<Playlist> {
         }
         DragFinish(drop)
     }
-    media(paths)
+    paths
 }
 fn root() -> Result<PathBuf> {
     Ok(crate::storage::root()?.to_owned())

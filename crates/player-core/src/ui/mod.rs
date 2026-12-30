@@ -131,6 +131,8 @@ pub struct Node {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Face {
+    /// The empty start surface accepts a click without drawing a button.
+    OpenMedia,
     Text(f32, bool, bool),
     Chapter,
     Brand,

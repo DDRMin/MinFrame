@@ -1,5 +1,9 @@
 # Playback measurements
 
+## Start screen
+
+With the staged release and synthetic `target/media/avc.mkv`, run `python scripts/ui_start.py` on an interactive Windows desktop. It uses an isolated player profile, checks the filename and loading order, and exercises the native dialog, cancellation, [file and folder drop messages](https://learn.microsoft.com/en-us/windows/win32/shell/wm-dropfiles) and retry after an empty folder. This is a functional check. Measure ripple pacing separately on slow loads. The restart log's `open_ms` excludes selection and folder traversal.
+
 ## Packaged launches · 2026-12-30
 
 The installed and portable binaries were byte-identical. On the 175% SDR desktop the installed and portable AVC/AAC smoke trials both reported 217 presents and zero renderer and decoder drops to EOF. The first restart in each of those new directories took over three seconds. Existing output and index warnings appeared.

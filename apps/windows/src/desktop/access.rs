@@ -337,6 +337,7 @@ impl IRawElementProviderFragmentRoot_Impl for Provider_Impl {
             .state()?
             .items
             .iter()
+            .rev()
             .find(|item| {
                 let r = item.rect;
                 x >= r.left && x < r.left + r.width && y >= r.top && y < r.top + r.height

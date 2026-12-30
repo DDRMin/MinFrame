@@ -94,7 +94,7 @@ impl Frontend {
                             },
                             None,
                         )? {
-                            request = Request::Open(shell::media(vec![path])?)
+                            request = Request::Open(vec![path])
                         }
                     }
                     Action::Stop => request = Request::Stop,

@@ -16,7 +16,7 @@ windows-numerics = "0.3"
 player-core.workspace = true
 mpv-backend = { path = "../../crates/mpv-backend" }
 windows = { workspace = true, features = [
-    "Win32_Devices_Display", "Win32_System_Threading", "Win32_System_SystemInformation",
+    "Win32_Devices_Display", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_SystemServices",
     "Win32_System_ProcessStatus", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_DirectWrite", "Win32_Graphics_Imaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell",
     "Win32_UI_Controls_Dialogs", "Win32_System_Registry", "Win32_UI_Accessibility",

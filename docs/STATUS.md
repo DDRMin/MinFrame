@@ -1,5 +1,13 @@
 # MinFrame 0.1.1-dev · Phases 4 and 5
 
+## Click or drop to open media
+
+The [start screen](UI-ARCHITECTURE.md#start-screen) centers the logo, name and prompt below the caption. The background opens a single native file and folder picker. Picks and drops show a [ripple](ANIMATIONS.md) until playback starts. Motion restrictions keep the loading screen static.
+
+The x64 build passed formatting, locked workspace check, Clippy with warnings denied, 68 Rust tests, both builds and AMD64 PE and DLL checks. The separate desktop UI Automation transport test passed. On Windows 11 at 175% SDR, captures showed the centered start screen and a visible wave around the logo. All five isolated [start cases](BENCHMARKING.md#start-screen) passed, including synthetic file and folder drops, picker cancellation, file and folder playback and retry after an empty folder. Early test runs expected only one folder label and sent an ineffective command to the warning dialog. The test now accepts both shell selection states, checks the played filename and waits for the warning to close. The existing dialog, track, frame export, Stop and preset suite passed.
+
+The 720p AVC/AAC smoke reached EOF with D3D11VA, WASAPI and zero reported renderer or decoder drops. Existing swap-chain output and MKV index diagnostics remain. Physical drag gestures from Explorer, ripple frame pacing, other display scales and HDR were not qualified. Cancel during synchronous directory scanning waits for the UI thread.
+
 ## Scope, setup controls and media resume
 
 Fresh installs offer Just me or All users. The Start shortcut defaults on. The new [maintenance design](decisions/008-maintenance.md) supersedes the timing and scope described below. Scope controls use the parent gradient. Setup now draws checkboxes and radio controls through WM_DRAWITEM. Focus and selection leave the regular label font and color unchanged. Only a changed indicator requests a repaint. The action buttons keep their thin focus outlines. The x64 build and 65 Rust tests passed after the change. Visual, keyboard and screen reader checks are pending on the owner’s desktop. A running installed player gets the close question before staging. Resume-capable builds exchange the file, position and paused state through a temporary mapping. Older builds require a manual restart.

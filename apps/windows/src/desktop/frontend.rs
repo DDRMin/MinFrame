@@ -1,7 +1,7 @@
 //! Sole UI-thread owner of interaction state. No client calls from window callbacks.
 use super::{overlay::Overlay, shell, *};
 use player_core::{Effects, ui::*};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use windows::Win32::UI::{HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::*, Shell::HDROP};
 mod actions;
 mod editing;
@@ -26,7 +26,7 @@ enum Tick {
 
 pub(super) enum Request {
     None,
-    Open(Playlist),
+    Open(Vec<PathBuf>),
     Select(usize),
     Stop,
     Quit,
@@ -44,7 +44,7 @@ pub(super) struct Frontend {
     cursor_active: bool,
     diagnostics: bool,
     failed: bool,
-    slow: bool,
+    loading_visible: bool,
     last_speed: u16,
     click: Option<Chord>,
 }
@@ -74,7 +74,7 @@ impl Frontend {
             cursor_active: false,
             diagnostics,
             failed: false,
-            slow: false,
+            loading_visible: false,
             last_speed: 100,
             click: None,
         };
@@ -93,10 +93,34 @@ impl Frontend {
             })
             .collect()
     }
-    pub fn start(&mut self, i: usize, w: &Window) -> Result<()> {
-        self.slow = false;
+    /// Commit feedback before synchronous folder scanning and sibling discovery.
+    /// Keep the previous playlist and session intact until validation succeeds.
+    pub fn selection(
+        &mut self,
+        paths: Vec<PathBuf>,
+        w: &Window,
+        session: &mut Session,
+    ) -> Result<Playlist> {
+        let previous = (self.ui.stage, self.loading_visible);
+        self.ui.dismiss();
+        self.ui.stage = Stage::Loading;
+        self.loading_visible = true;
+        self.paint(w, session)?;
+        let result = shell::media(paths);
+        if result.is_err() {
+            (self.ui.stage, self.loading_visible) = previous;
+            self.paint(w, session)?;
+        }
+        result
+    }
+    pub fn start(&mut self, i: usize, w: &Window, selected: bool) -> Result<()> {
+        self.loading_visible = selected;
         Self::cancel(w, CLICK);
-        w.timer(SLOW, 350)?;
+        if selected {
+            Self::cancel(w, SLOW);
+        } else {
+            w.timer(SLOW, 350)?;
+        }
         let u = &mut self.ui;
         u.current = i;
         u.title = u.files[i].clone();
@@ -141,7 +165,7 @@ impl Frontend {
         // SAFETY: current window is still owned by the UI thread.
         let dpi = unsafe { GetDpiForWindow(w.hwnd) };
         self.taskbar.update(w.hwnd, &self.ui, dpi, self.diagnostics);
-        self.slow = false;
+        self.loading_visible = false;
         self.ui.hover = None;
         self.ui.focus = None;
     }
@@ -203,7 +227,7 @@ impl Frontend {
         if u.stage != Stage::Loading {
             Self::cancel(w, SLOW)
         }
-        if minimized || u.stage == Stage::Loading && !self.slow {
+        if minimized || u.stage == Stage::Loading && !self.loading_visible {
             u.frame.panels.clear()
         } else {
             drawing::layout(u, width, height)
@@ -434,7 +458,7 @@ impl Frontend {
             }
             WM_TIMER if key == SLOW => {
                 Self::cancel(w, SLOW);
-                self.slow = true
+                self.loading_visible = true
             }
             WM_TIMER if key == SEEK_TIMEOUT => {
                 let Some((_, since)) = self.seek_watch else {
@@ -493,7 +517,7 @@ impl Frontend {
                     action = self.click.take().and_then(|c| u.route_input(c, false))
                 }
             }
-            WM_DROPFILES => return Ok(Request::Open(shell::dropped(HDROP(key as *mut _))?)),
+            WM_DROPFILES => return Ok(Request::Open(shell::dropped(HDROP(key as *mut _)))),
             WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_RBUTTONUP
             | WM_MBUTTONUP | WM_XBUTTONUP => {
                 let down = matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK);
@@ -551,7 +575,10 @@ impl Frontend {
                     }
                     // A fresh press belongs to the exposed control or video. Clicking
                     // the current menu's trigger only closes it.
-                    if !down || hit.and_then(Action::menu) == Some(menu) {
+                    if !down
+                        || hit.and_then(Action::menu) == Some(menu)
+                        || u.stage == Stage::Idle && hit == Some(Action::Open)
+                    {
                         return Ok(Request::None);
                     }
                 }
