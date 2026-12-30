@@ -3,6 +3,8 @@ name = "mpv-backend"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
+license.workspace = true
+repository.workspace = true
 publish.workspace = true
 
 [lints]
@@ -11,4 +13,4 @@ workspace = true
 [dependencies]
 player-core.workspace = true
 sha2 = "0.10"
-windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Registry"] }

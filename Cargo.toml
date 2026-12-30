@@ -6,6 +6,8 @@ resolver = "3"
 version = "0.1.0-dev"
 edition = "2024"
 authors = ["DDRMin"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/DDRMin/MinFrame"
 publish = false
 
 [workspace.dependencies]
