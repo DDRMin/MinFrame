@@ -250,7 +250,7 @@ unsafe extern "system" fn button_proc(
 }
 
 pub(super) fn style_checkbox(h: HWND) -> Result<()> {
-    // SAFETY: the subclass carries no pointers and lives on the owner thread.
+    // SAFETY: the subclass stores only the checked bit on this child HWND.
     unsafe {
         SetWindowSubclass(h, Some(check_proc), 1, 0).ok()?;
     }
@@ -265,88 +265,90 @@ unsafe extern "system" fn check_proc(
     _: usize,
     _: usize,
 ) -> LRESULT {
-    // SAFETY: retain the standard checkbox behavior and state. Each DC is
-    // borrowed from Windows for this message only.
+    // SAFETY: owner-drawn BUTTONs keep native input and capture. Implement the
+    // check messages explicitly since BS_OWNERDRAW replaces the auto styles.
     unsafe {
         match msg {
             WM_ERASEBKGND => return LRESULT(1),
-            WM_PRINTCLIENT | WM_PAINT => {
-                let Ok(parent) = GetParent(h) else {
-                    return DefSubclassProc(h, msg, w, l);
-                };
-                let mut ps = PAINTSTRUCT::default();
-                let dc = if msg == WM_PAINT {
-                    BeginPaint(h, &mut ps)
-                } else {
-                    HDC(w.0 as *mut _)
-                };
-                let mut rect = RECT::default();
-                let _ = GetClientRect(h, &mut rect);
-                let name = label(h);
-                let checked = SendMessageW(h, BM_GETCHECK, None, None).0 == 1;
-                let focus =
-                    GetFocus() == h && SendMessageW(h, WM_QUERYUISTATE, None, None).0 & 1 == 0;
-                let id = GetDlgCtrlID(h);
-                let launch = id == LAUNCH;
-                let radio = matches!(id, CURRENT | EVERYONE);
-                // Child DCs have a local origin. Sample the same parent-space
-                // gradient as the header so the option row has no opaque seam.
-                let mut origin = POINT::default();
-                let mut client = RECT::default();
-                let dpi = GetDpiForWindow(parent) as f32 / 96.;
-                if radio {
-                    MapWindowPoints(Some(h), Some(parent), std::slice::from_mut(&mut origin));
-                    let _ = GetClientRect(parent, &mut client);
-                }
-                let glow = radio && GetWindowLongPtrW(parent, GWLP_USERDATA) & CONTRAST == 0;
-                draw(parent, dc, rect, |a, c, width, height| {
-                    a.clear(if launch { c.footer } else { c.base });
-                    if glow {
-                        a.sky(
-                            client.right as f32 / dpi,
-                            c.glow,
-                            origin.x as f32 / dpi,
-                            origin.y as f32 / dpi,
-                        )?;
-                    }
-                    let cy = height / 2.;
-                    let square = area(3., cy - 8., 16., 16.);
-                    if radio {
-                        a.stroke(square, 8., if checked { c.accent } else { c.muted }, 1.5);
-                        if checked {
-                            a.panel(area(7., cy - 4., 8., 8.), 4., c.accent);
-                        }
-                    } else if checked {
-                        a.panel(square, 4., c.accent);
-                        a.check(11., cy, c.on);
-                    } else {
-                        a.stroke(square, 4., c.muted, 1.1);
-                    }
-
-                    a.text(
-                        &name,
-                        area(28., 0., width - 28., height),
-                        13.5,
-                        if focus { c.link } else { c.ink },
-                        focus,
-                        false,
-                    )
-                });
-                if msg == WM_PAINT {
-                    let _ = EndPaint(h, &ps);
+            BM_GETCHECK => return LRESULT(GetWindowLongPtrW(h, GWLP_USERDATA)),
+            BM_SETCHECK => {
+                let checked = isize::from(w.0 == 1);
+                if SetWindowLongPtrW(h, GWLP_USERDATA, checked) != checked {
+                    let mut glyph = RECT::default();
+                    let _ = GetClientRect(h, &mut glyph);
+                    glyph.right = scale(h, 24);
+                    let _ = InvalidateRect(Some(h), Some(&glyph), false);
+                    NotifyWinEvent(EVENT_OBJECT_STATECHANGE, h, OBJID_CLIENT.0, 0);
                 }
                 return LRESULT(0);
             }
+            WM_GETDLGCODE if matches!(GetDlgCtrlID(h), CURRENT | EVERYONE) => {
+                return LRESULT((DLGC_BUTTON | DLGC_RADIOBUTTON) as isize);
+            }
             _ => {}
         }
-        let result = DefSubclassProc(h, msg, w, l);
-        if matches!(
-            msg,
-            WM_SETFOCUS | WM_KILLFOCUS | BM_SETCHECK | BM_SETSTATE | WM_UPDATEUISTATE
-        ) {
-            let _ = InvalidateRect(Some(h), None, false);
+        DefSubclassProc(h, msg, w, l)
+    }
+}
+
+pub(super) fn option(parent: HWND, d: &DRAWITEMSTRUCT) {
+    // Windows can request immediate selection/focus feedback outside WM_PAINT.
+    // Only a real repaint may draw this row. BM_SETCHECK invalidates the glyph.
+    if d.itemAction.0 & ODA_DRAWENTIRE.0 == 0 {
+        return;
+    }
+    let h = d.hwndItem;
+    // SAFETY: the parent and control are live for this synchronous WM_DRAWITEM.
+    // The supplied DC is borrowed and clipped to the control by Windows.
+    unsafe {
+        let name = label(h);
+        let checked = SendMessageW(h, BM_GETCHECK, None, None).0 == 1;
+        let id = GetDlgCtrlID(h);
+        let launch = id == LAUNCH;
+        let radio = matches!(id, CURRENT | EVERYONE);
+        // Child DCs have a local origin. Sample the same parent-space
+        // gradient as the header so the option row has no opaque seam.
+        let mut origin = POINT::default();
+        let mut client = RECT::default();
+        let dpi = GetDpiForWindow(parent) as f32 / 96.;
+        if radio {
+            MapWindowPoints(Some(h), Some(parent), std::slice::from_mut(&mut origin));
+            let _ = GetClientRect(parent, &mut client);
         }
-        result
+        let glow = radio && GetWindowLongPtrW(parent, GWLP_USERDATA) & CONTRAST == 0;
+        draw(parent, d.hDC, d.rcItem, |a, c, width, height| {
+            a.clear(if launch { c.footer } else { c.base });
+            if glow {
+                a.sky(
+                    client.right as f32 / dpi,
+                    c.glow,
+                    origin.x as f32 / dpi,
+                    origin.y as f32 / dpi,
+                )?;
+            }
+            let cy = height / 2.;
+            let square = area(3., cy - 8., 16., 16.);
+            if radio {
+                a.stroke(square, 8., if checked { c.accent } else { c.muted }, 1.5);
+                if checked {
+                    a.panel(area(7., cy - 4., 8., 8.), 4., c.accent);
+                }
+            } else if checked {
+                a.panel(square, 4., c.accent);
+                a.check(11., cy, c.on);
+            } else {
+                a.stroke(square, 4., c.muted, 1.1);
+            }
+
+            a.text(
+                &name,
+                area(28., 0., width - 28., height),
+                13.5,
+                c.ink,
+                false,
+                false,
+            )
+        });
     }
 }
 

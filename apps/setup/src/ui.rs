@@ -209,6 +209,32 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
         Ok(font)
     }
 }
+fn checked(h: HWND, id: i32) -> bool {
+    // SAFETY: only called with a live setup window and one of its own controls.
+    unsafe { SendMessageW(child(h, id), BM_GETCHECK, None, None).0 == 1 }
+}
+
+fn choose(h: HWND, id: i32) {
+    // SAFETY: these children are owned by this setup window. Update both
+    // members of the radio group before queuing the path change.
+    unsafe {
+        let set = |control, on: bool| {
+            SendMessageW(
+                child(h, control),
+                BM_SETCHECK,
+                Some(WPARAM(on as usize)),
+                None,
+            );
+        };
+        if matches!(id, CURRENT | EVERYONE) {
+            set(CURRENT, id == CURRENT);
+            set(EVERYONE, id == EVERYONE);
+        } else {
+            set(id, !checked(h, id));
+        }
+    }
+}
+
 unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     // SAFETY: Windows dispatches synchronously on the window owner thread.
     // Defer actions to the outer pump to avoid re-entering transaction logic.
@@ -221,7 +247,14 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 let _ = InvalidateRect(Some(h), None, false);
             }
             WM_COMMAND if w.0 >> 16 == 0 => {
-                let _ = PostMessageW(Some(h), CLICK, WPARAM(w.0 & 65535), LPARAM(0));
+                let id = (w.0 & 65535) as i32;
+                if (LAUNCH..=EVERYONE).contains(&id) && l.0 != 0 && child(h, id).0 as isize == l.0 {
+                    choose(h, id);
+                    if id <= MENU {
+                        return LRESULT(0);
+                    }
+                }
+                let _ = PostMessageW(Some(h), CLICK, WPARAM(id as usize), LPARAM(0));
             }
             WM_CLOSE => {
                 let _ = PostMessageW(Some(h), CLICK, WPARAM(CANCEL as usize), LPARAM(0));
@@ -249,7 +282,12 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
             WM_PAINT => paint::window(h),
             WM_ERASEBKGND => return LRESULT(1),
             WM_DRAWITEM => {
-                paint::button(h, &*(l.0 as *const DRAWITEMSTRUCT));
+                let item = &*(l.0 as *const DRAWITEMSTRUCT);
+                if (LAUNCH..=EVERYONE).contains(&(item.CtlID as i32)) {
+                    paint::option(h, item);
+                } else {
+                    paint::button(h, item);
+                }
                 return LRESULT(1);
             }
             WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
@@ -349,15 +387,7 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
             (LAUNCH, "Launch MinFrame"),
         ] {
             let edit = id == PATH;
-            let style = if edit {
-                ES_AUTOHSCROLL
-            } else if matches!(id, CURRENT | EVERYONE) {
-                BS_AUTORADIOBUTTON
-            } else if id >= LAUNCH {
-                BS_AUTOCHECKBOX
-            } else {
-                BS_OWNERDRAW
-            };
+            let style = if edit { ES_AUTOHSCROLL } else { BS_OWNERDRAW };
             let c = CreateWindowExW(
                 Default::default(),
                 if edit { w!("EDIT") } else { w!("BUTTON") },
@@ -420,7 +450,7 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
             if GetMessageW(&mut msg, None, 0, 0).0 <= 0 {
                 break Err(Failure(1602, "Window closed".into()));
             }
-            let checked = |id| SendMessageW(child(h, id), BM_GETCHECK, None, None).0 == 1;
+
             let mut id = msg.wParam.0 as i32;
             match msg.message {
                 DRAW_FAILED => {
@@ -499,6 +529,20 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                     let _ = KillTimer(Some(h), 1);
                     state = (state & !255) | 100;
                 }
+                WM_KEYDOWN
+                    if (i32::from(VK_LEFT.0)..=i32::from(VK_DOWN.0)).contains(&id)
+                        && matches!(GetDlgCtrlID(msg.hwnd), CURRENT | EVERYONE) =>
+                {
+                    let next = if msg.hwnd == child(h, CURRENT) {
+                        EVERYONE
+                    } else {
+                        CURRENT
+                    };
+                    let radio = child(h, next);
+                    let _ = SetFocus(Some(radio));
+                    SendMessageW(radio, BM_CLICK, None, None);
+                    continue;
+                }
                 CLICK if msg.hwnd != h => continue,
                 CLICK | WM_KEYDOWN if msg.message == CLICK || matches!(id, 13 | 27) => {
                     if msg.message == WM_KEYDOWN {
@@ -529,7 +573,7 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                         }
                         START if worker.is_some() => continue,
                         START if state & 255 == 100 => {
-                            if !REMOVE && state & RESUMED == 0 && checked(LAUNCH) {
+                            if !REMOVE && state & RESUMED == 0 && checked(h, LAUNCH) {
                                 process::Command::new(p.path.join("minframe.exe"))
                                     .current_dir(&p.path)
                                     .spawn()?;
@@ -539,10 +583,13 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                         CURRENT | EVERYONE
                             if p.previous.is_none() && worker.is_none() && state & 255 == 0 =>
                         {
+                            if p.machine == checked(h, EVERYONE) {
+                                continue;
+                            }
                             if !p.machine {
                                 user_path = label(child(h, PATH)).into();
                             }
-                            p.machine = checked(EVERYONE);
+                            p.machine = checked(h, EVERYONE);
                             p.path = if p.machine {
                                 state |= MACHINE;
                                 platform::program_files()?.join("MinFrame")
@@ -557,6 +604,9 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                                 Some(WPARAM(p.machine as usize)),
                                 None,
                             );
+                            // The scope changes the edit field, never the layout.
+                            SetWindowLongPtrW(h, GWLP_USERDATA, state);
+                            continue;
                         }
                         ADVANCED => state ^= OPEN,
                         LICENSE => {
@@ -573,7 +623,7 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                         START => {
                             p.path = label(child(h, PATH)).into();
                             p.options = (17..=MENU)
-                                .map(|id| if checked(id) { '1' } else { '0' })
+                                .map(|id| if checked(h, id) { '1' } else { '0' })
                                 .collect();
                             let approved = match platform::approve(&p, &|q| prompt::files(h, q)) {
                                 Ok(players) => players,
