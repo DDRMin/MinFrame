@@ -3694,7 +3694,11 @@
     },
     "amf": {
       "repo": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git",
-      "commit": "57ee0cfb0e1a08d9041f77435653794c1b012be0"
+      "commit": "57ee0cfb0e1a08d9041f77435653794c1b012be0",
+      "snapshot_sha256": "4255b6cbf2637c778da77ce77ccbb89e92870b3047af5fd56bb680b043ea60b5",
+      "notice_inputs": [
+        "LICENSE.txt"
+      ]
     },
     "aom": {
       "repo": "https://aomedia.googlesource.com/aom",
