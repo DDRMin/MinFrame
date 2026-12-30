@@ -1,5 +1,5 @@
 //! Audited subset of mpv/client.h, API 2.7, Windows LLP64.
-use crate::loader::Library;
+use crate::{loader::Library, seek::Seek};
 use player_core::{Command, Event, Kernel, Media, Playback, Settings};
 use std::ffi::{CStr, CString, c_char, c_void};
 use windows::core::{IUnknown, Interface};
@@ -126,8 +126,7 @@ pub struct Player {
     wake: Box<Wake>,
     chain: Option<IUnknown>,
     drops: [Option<i64>; 2],
-    seek_pending: bool,
-    final_seek: Option<f64>,
+    seek: Seek,
     pq_confirmed: bool,
 }
 impl Drop for Player {
@@ -167,8 +166,7 @@ impl Player {
             wake: Box::new(Wake { post, token }),
             chain: None,
             drops: [None; 2],
-            seek_pending: false,
-            final_seek: None,
+            seek: Seek::Idle,
             pq_confirmed: false,
         };
         let hdr = matches!(output, Output::Pq { .. });
@@ -493,10 +491,14 @@ impl Player {
     }
     /// Directional fast seek. The demuxer decides which indexed frame is reachable.
     pub fn keyframe(&mut self, forward: bool) -> Result<(), String> {
-        if self.seek_pending {
+        if self.seek.busy() {
             return Ok(());
         }
-        self.submit_seek(if forward { 0.01 } else { -0.01 }, c"relative+keyframes")
+        self.submit_seek(
+            if forward { 0.01 } else { -0.01 },
+            c"relative+keyframes",
+            None,
+        )
     }
     /// Disable before changing points so the engine never sees an inverted range.
     pub fn repeat_section(&mut self, points: Option<(f64, f64)>) -> Result<(), String> {
@@ -579,23 +581,33 @@ impl Player {
     /// cannot queue additional work until mpv replies.
     pub fn seek_interactive(&mut self, seconds: i32) -> Result<(), String> {
         Command::Seek(seconds).validate()?;
-        if self.seek_pending {
+        if self.seek.busy() {
             return Ok(());
         }
-        self.submit_seek(seconds as f64, c"relative+exact")
+        self.submit_seek(seconds as f64, c"relative+exact", None)
+    }
+    /// Latest requested absolute time until playback restarts. Never used
+    /// for engine diagnostics, A–B markers or confirming playback progress.
+    pub fn seek_target(&self) -> Option<f64> {
+        self.seek.target()
     }
     /// Absolute seek. Retain only the latest target while an earlier request completes.
     pub fn seek_to(&mut self, seconds: f64) -> Result<(), String> {
         if !seconds.is_finite() || seconds < 0. {
             return Err("invalid seek".into());
         }
-        if self.seek_pending {
-            self.final_seek = Some(seconds);
+        if self.seek.busy() {
+            self.seek = Seek::Queued(seconds);
             return Ok(());
         }
-        self.submit_seek(seconds, c"absolute+exact")
+        self.submit_seek(seconds, c"absolute+exact", Some(seconds))
     }
-    fn submit_seek(&mut self, seconds: f64, mode: &CStr) -> Result<(), String> {
+    fn submit_seek(
+        &mut self,
+        seconds: f64,
+        mode: &CStr,
+        target: Option<f64>,
+    ) -> Result<(), String> {
         let offset = CString::new(seconds.to_string()).map_err(|e| e.to_string())?;
         let args = [
             c"seek".as_ptr(),
@@ -607,7 +619,7 @@ impl Player {
         // only retained identifier is a numeric cookie, never a Rust address.
         let status = unsafe { (self.api.command_async)(self.handle, 3, args.as_ptr()) };
         self.check(status, c"seek")?;
-        self.seek_pending = true;
+        self.seek = Seek::Submitted(target);
         Ok(())
     }
     /// Check renderer feedback before continuing an HDR session.
@@ -781,7 +793,7 @@ fn surface_depth(pixel: Option<&str>) -> Option<u8> {
 }
 impl Playback for Player {
     fn open(&mut self, media: &Media) -> Result<(), String> {
-        self.final_seek = None;
+        self.seek = Seek::Idle;
         self.drops = [None; 2];
         self.command(&["loadfile", media.path(), "replace"])
     }
@@ -824,15 +836,23 @@ impl Playback for Player {
                     }
                 }
                 5 if e.userdata == 3 => {
-                    self.seek_pending = false;
-                    if let Some(target) = self.final_seek.take() {
-                        self.seek_to(target)?;
-                    }
-                    if let Err(error) = self.check(e.error, c"seek") {
+                    let result = self.check(e.error, c"seek");
+                    let next = self.seek.reply(result.is_ok());
+                    if let Err(error) = result {
                         eprintln!("level=warn event=seek_failed error={error:?}");
+                        if next.is_none() {
+                            return Ok(Some(Event::SeekFailed));
+                        }
+                    }
+                    if let Some(target) = next
+                        && let Err(error) = self.seek_to(target)
+                    {
+                        eprintln!("level=warn event=seek_failed error={error:?}");
+                        return Ok(Some(Event::SeekFailed));
                     }
                 }
                 7 => {
+                    self.seek = Seek::Idle;
                     // SAFETY: END_FILE carries the reason and error at this prefix.
                     let end = unsafe { &*e.data.cast::<EndPrefix>() };
                     self.check(end.error, c"end-file")?;
@@ -843,7 +863,11 @@ impl Playback for Player {
                 }
                 8 => return Ok(Some(Event::Loaded)),
                 17 => return Ok(Some(Event::VideoChanged)),
-                21 => return Ok(Some(Event::Restart)),
+                20 => self.seek.started(),
+                21 => {
+                    self.seek.restarted();
+                    return Ok(Some(Event::Restart));
+                }
                 22 if matches!(e.userdata, 1 | 2) && !e.data.is_null() => {
                     // SAFETY: PROPERTY_CHANGE carries mpv_event_property. Copy its
                     // value only for MPV_FORMAT_INT64 before the next wait.

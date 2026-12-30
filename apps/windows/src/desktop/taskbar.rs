@@ -26,7 +26,8 @@ impl Status {
         if !u.playing() {
             return Self::default();
         }
-        let (pos, duration) = (u.details.position, u.details.duration);
+        let pos = u.details.seek_target.unwrap_or(u.details.position);
+        let duration = u.details.duration;
         Self {
             paused: Some(u.stage == Stage::Paused),
             percent: (pos.is_finite() && duration.is_finite() && duration > 0.)
@@ -152,6 +153,9 @@ mod tests {
         let status = Status::from_ui(&ui);
         assert_eq!(status.paused, Some(true));
         assert_eq!(status.percent, Some(50));
+        ui.details.seek_target = Some(30.);
+        assert_eq!(Status::from_ui(&ui).percent, Some(25));
+        ui.details.seek_target = None;
         ui.details.position = 130.;
         assert_eq!(Status::from_ui(&ui).percent, Some(100));
         for duration in [0., -1., f64::INFINITY, f64::NAN] {

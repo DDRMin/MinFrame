@@ -271,14 +271,7 @@ impl Ui {
         let x = r.x + 17.;
         let inner = r.w - 34.;
         let d = &self.details;
-        let frac = self.preview.unwrap_or_else(|| {
-            if d.duration > 0. {
-                (d.position / d.duration).clamp(0., 1.) as f32
-            } else {
-                0.
-            }
-        });
-        let pos = self.preview.map_or(d.position, |v| v as f64 * d.duration);
+        let (pos, frac) = self.timeline();
         let clock = |v| time(v, a.get(Key::Clock));
         let end = if a.on(Key::Remaining) {
             format!("−{}", clock(d.duration - pos))

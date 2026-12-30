@@ -12,6 +12,8 @@ const HIDE: usize = 12;
 const EXIT: usize = 13;
 const CLICK: usize = 14;
 const CURSOR: usize = 16;
+const SEEK_TIMEOUT: usize = 17;
+const SEEK_TIMEOUT_MS: u32 = 5000;
 const LEAVE: u32 = 0x2a3;
 const NC_LEAVE: u32 = 0x2a2;
 
@@ -36,6 +38,7 @@ pub(super) struct Frontend {
     pub overlay: Overlay,
     scale: f32,
     clock: Tick,
+    seek_watch: Option<(f64, Instant)>,
     taskbar: taskbar::Taskbar,
     hide: bool,
     cursor_active: bool,
@@ -65,6 +68,7 @@ impl Frontend {
             overlay: Overlay::default(),
             scale: 1.,
             clock: Tick::Off,
+            seek_watch: None,
             taskbar: taskbar::Taskbar::default(),
             hide: false,
             cursor_active: false,
@@ -123,12 +127,16 @@ impl Frontend {
             } else {
                 Stage::Paused
             };
-            u.details.position = p.position().unwrap_or(0.);
+            if let Some(position) = p.position() {
+                u.details.position = position;
+            }
         }
     }
     pub fn suppress(&mut self, w: &Window) {
         Self::cancel(w, SLOW);
         Self::cancel(w, CLOCK);
+        Self::cancel(w, SEEK_TIMEOUT);
+        self.seek_watch = None;
         self.clock = Tick::Off;
         // SAFETY: current window is still owned by the UI thread.
         let dpi = unsafe { GetDpiForWindow(w.hwnd) };
@@ -162,6 +170,18 @@ impl Frontend {
         // SAFETY: synchronous DPI query on owned window.
         let dpi = unsafe { GetDpiForWindow(w.hwnd) };
         let u = &mut self.ui;
+        // A demuxer can ignore an accepted seek. Bound the displayed override
+        // even when paused, without polling or cancelling the engine request.
+        let target = session.player.seek_target();
+        if self.seek_watch.map(|(seconds, _)| seconds) != target {
+            if target.is_some() {
+                w.timer(SEEK_TIMEOUT, SEEK_TIMEOUT_MS)?;
+            } else {
+                Self::cancel(w, SEEK_TIMEOUT);
+            }
+            self.seek_watch = target.map(|seconds| (seconds, Instant::now()));
+            u.details.seek_target = target;
+        }
         // SAFETY: read the live HWND so system commands, drag restore and Snap agree.
         u.maximized = unsafe { IsZoomed(w.hwnd).as_bool() };
         u.policy.no_blur = self.failed || session.output != Output::Sdr || !u.playing();
@@ -253,7 +273,7 @@ impl Frontend {
     pub fn report(&self) {
         let u = &self.ui;
         eprintln!(
-            "event=ui stage={:?} requested={} effective={:?} menu={:?} layout={} theme={} visible={} scale={} motion_ms={} focus={:?} volume={} muted={}",
+            "event=ui stage={:?} requested={} effective={:?} menu={:?} layout={} theme={} visible={} scale={} motion_ms={} focus={:?} volume={} muted={} timeline={:?}",
             u.stage,
             u.a.value(Key::Material),
             u.frame
@@ -269,7 +289,11 @@ impl Frontend {
             u.policy.duration(&u.a, 185),
             u.focus,
             u.volume,
-            u.muted
+            u.muted,
+            u.frame.node(Action::Seek).and_then(|n| match n.face {
+                Face::Slider(f, ..) => Some(f),
+                _ => None,
+            })
         );
     }
     fn slider(
@@ -411,6 +435,23 @@ impl Frontend {
             WM_TIMER if key == SLOW => {
                 Self::cancel(w, SLOW);
                 self.slow = true
+            }
+            WM_TIMER if key == SEEK_TIMEOUT => {
+                let Some((_, since)) = self.seek_watch else {
+                    return Ok(Request::Pass);
+                };
+                // A queued timer from an earlier release can outlive SetTimer.
+                let elapsed = since.elapsed().as_millis();
+                if elapsed < u128::from(SEEK_TIMEOUT_MS) {
+                    w.timer(SEEK_TIMEOUT, SEEK_TIMEOUT_MS - elapsed as u32)?;
+                    return Ok(Request::Pass);
+                }
+                Self::cancel(w, SEEK_TIMEOUT);
+                u.details.seek_target = None;
+                if let Some(position) = p.position() {
+                    u.details.position = position;
+                }
+                eprintln!("level=warn event=seek_display_timeout");
             }
             WM_TIMER if key == CLOCK => {
                 if self.clock == Tick::Off {

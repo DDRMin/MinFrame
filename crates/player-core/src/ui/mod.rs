@@ -207,6 +207,8 @@ pub struct Details {
     pub video: VideoInfo,
     pub duration: f64,
     pub position: f64,
+    /// Requested absolute time, separate from the last engine sample.
+    pub seek_target: Option<f64>,
     pub buffered: Option<f64>,
     pub chapters: Vec<(f64, String)>,
     pub devices: Vec<(String, bool)>,
@@ -279,6 +281,20 @@ impl Ui {
     }
     pub fn playing(&self) -> bool {
         matches!(self.stage, Stage::Playing | Stage::Paused)
+    }
+    /// Display time and fraction for the clock, chapter and playhead.
+    fn timeline(&self) -> (f64, f32) {
+        let d = &self.details;
+        if let Some(fraction) = self.preview {
+            return (f64::from(fraction) * d.duration, fraction);
+        }
+        let pos = d.seek_target.unwrap_or(d.position);
+        let fraction = if d.duration > 0. {
+            (pos / d.duration).clamp(0., 1.) as f32
+        } else {
+            0.
+        };
+        (pos, fraction)
     }
     pub fn show(&mut self) {
         self.visible = !self.fullscreen && self.a.get(Key::Visibility) < 2

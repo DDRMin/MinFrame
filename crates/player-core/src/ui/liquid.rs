@@ -63,7 +63,7 @@ impl Ui {
                 6.
             };
         let d = &self.details;
-        let pos = self.preview.map_or(d.position, |f| f as f64 * d.duration);
+        let (pos, frac) = self.timeline();
         let mut header_end = right;
         if wide
             && width >= 560.
@@ -154,9 +154,6 @@ impl Ui {
                 false,
             )
         }
-        let frac = self
-            .preview
-            .unwrap_or_else(|| (d.position / d.duration.max(0.001)).clamp(0., 1.) as f32);
         let stamp = |s: f64| {
             if a.get(Key::Clock) == 0 && roomy {
                 let t = s.max(0.) as u64;
@@ -179,7 +176,8 @@ impl Ui {
             + if roomy {
                 39.
             } else if wide {
-                37.
+                // Keep the full 26-unit seek target just above the Play circle.
+                35.
             } else {
                 31.
             };
@@ -215,7 +213,7 @@ impl Ui {
         let center = r.x + width / 2.;
         let mid = button
             + if wide {
-                2.
+                8.
             } else if roomy {
                 20.
             } else {

@@ -30,6 +30,16 @@ All 20 isolated desktop scenarios passed together without capture, including bot
 
 On the 2880 × 1800 SDR desktop at 175%, paused Wide captures showed both lines of synthetic SRT and ASS dialogue above the bar at client sizes 826 × 488, 1131 × 653, 1226 × 498 and 831 × 978. Other physical DPI settings, HDR, bitmap subtitles, explicitly positioned artwork and animation frame pacing remain unverified.
 
+## Timeline and play/pause feedback · 2026-12-29
+
+Releasing a drag used to reveal the previous time before mpv restarted. The [timeline](UI-ARCHITECTURE.md#ownership) now holds the latest absolute target across stale clock samples and earlier restarts. In Wide, the default play/pause circle and click target now measure 42 logical units. The first trial at that size overlapped the seek hit area. Moving the timeline and timestamps up two units preserves the full seek target, glyph size, neighbouring buttons and panel bounds.
+
+After increasing the circle from 38 to 42, the previous executable was locked and was retained under a backup name. The x64 build gate passed with 54 tests. The isolated timeline test passed at the new outer edge. At 175% SDR, captures showed Play hover and the Pause press. The cursor left before Pause hover was captured. The broader desktop results below apply to the 38-unit version.
+
+The locked MSVC x64 build passed formatting, workspace check, Clippy with warnings denied, 54 Rust tests, debug and release builds and PE and library verification. All 19 isolated desktop scenarios passed without capture. With motion off, the [timeline test](BENCHMARKING.md#wide-controls) paused at the enlarged edge and reported 75%, 25% and 60% on successive releases. Playback restarted at 6.048 s. A backward click during playback showed 20% immediately, restarted at 2.044 s and advanced. UI Automation passed. The 720p smoke reached EOF with zero reported renderer and decoder drops.
+
+Separate foreground captures at 175% SDR verified both icons with hover and press feedback. The existing output-query diagnostic and Matroska index warning remain. HDR, other physical scale settings and the timeout on media that silently ignores a seek remain unverified.
+
 ## Fullscreen controls and subtitle clearance · 2026-12-29
 
 [Fullscreen Auto](APPEARANCE.md#fullscreen-controls) now uses the actual transport bounds for hover. The bar hides immediately on pointer exit and playback resume outside the controls. Shortcuts temporarily reveal it. Pausing, menus, capture and keyboard focus keep controls available. The [subtitle adjustment](UI-ARCHITECTURE.md#fullscreen-subtitle-clearance) preserves the user's position.

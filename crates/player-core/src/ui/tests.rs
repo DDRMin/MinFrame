@@ -333,6 +333,31 @@ fn preview_is_not_confirmed_time() {
 }
 
 #[test]
+fn released_seek_survives_stale_samples_and_a_cancelled_second_drag() {
+    let mut u = player();
+    for layout in 0..Key::Layout.items().len() {
+        u.a.set(Key::Layout, layout);
+        u.details.seek_target = Some(135.);
+        u.details.position = 8.;
+        u.preview = Some(0.25);
+        assert_eq!(u.timeline(), (45., 0.25));
+        u.preview = None;
+        for position in [8., 8.2, 0.] {
+            u.details.position = position;
+            u.layout(960., 540.);
+            assert_eq!(u.timeline(), (135., 0.75));
+            assert!(matches!(
+                u.frame.node(Action::Seek).unwrap().face,
+                Face::Slider(0.75, ..)
+            ));
+        }
+        u.details.seek_target = None;
+        u.details.position = 135.04;
+        assert_eq!(u.timeline().0, 135.04);
+    }
+}
+
+#[test]
 fn elapsed_motion_and_immediate_completion() {
     assert_eq!(ease(0., 0), 1.);
     assert_eq!(ease(0., 100), 0.);
@@ -394,6 +419,13 @@ fn wide_metadata_chapters_and_transport() {
     }
     let play = u.frame.node(Button::Play.into()).unwrap().rect;
     assert_eq!(play.x + play.w / 2., 960.);
+    assert_eq!((play.w, play.h), (42., 42.));
+    assert_eq!(u.frame.hit((960., play.y - 1.)), Some(Action::Seek));
+    assert_eq!(u.frame.hit((960., play.y + 1.)), Some(Button::Play.into()));
+    for button in [Button::Back, Button::Forward] {
+        let r = u.frame.node(button.into()).unwrap().rect;
+        assert_eq!((r.w, r.h), (34., 34.));
+    }
     for b in [
         Button::Subtitles,
         Button::Audio,

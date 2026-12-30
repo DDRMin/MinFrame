@@ -20,6 +20,8 @@ Run `python scripts/keys.py`, `python scripts/ui_test.py --no-capture`, `python 
 
 The fullscreen controls scenario in `python scripts/ui_test.py --no-capture` checks both bottom corners, a one-pixel crossing, reversal, pause, shortcut timeout and windowed return. Compare `event=subtitle_position` with the UI reports. Input deactivates immediately and the position returns after exit cleanup. The bar preference scenario selects Always show through F5, checks the saved index and waits past the hide delay in both modes with motion off. Separately inspect two-line SRT and ASS dialogue above the Wide bar at narrow, wide and tall window sizes.
 
+The timeline scenario in `python scripts/ui_test.py --no-capture` pauses at the edge of the play/pause button, drags to three targets in quick succession and clicks backward during playback. Compare `timeline` in the first UI report after each button release with the later restart position in `target/bench/ui-timeline.log`. The fraction comes from the laid-out slider. This check excludes desktop scanout.
+
 Run `scripts/ui_bench.ps1 -Wide -Runs 2` and `python scripts/ui_summary.py --wide` after generating the AVC fixture. The comparison uses two visible runs per material in reverse order on the second pass. Both use Wide, the custom title bar, 100% UI scale and isolated settings. The report includes the saved preui1 and preui2 reference trials from Phase 3. Those trials used an earlier build, a shorter client area and native chrome. Only the two Wide rows share the same geometry. Process counters exclude the compositor. See [the results](PHASE5.md#wide-controls) and [the matrix](../benchmarks/ui/wide-matrix.csv).
 
 ## Liquid visual revision

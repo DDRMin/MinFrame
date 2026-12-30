@@ -433,6 +433,10 @@ impl Canvas<'_> {
         let open = self.feedback.weight(n.action, 3);
         let primary = (kind == Kind::Transport && n.action == Some(Button::Play.into()))
             || matches!(n.face, Face::Pill(true));
+        // Wide's square Play target uses the entire circle for feedback.
+        // Narrow fallback layouts have a pill-shaped target instead.
+        let wide_play = wide && primary && r.w == r.h;
+        let feedback = if wide_play { r } else { r.inset(1.) };
         let filled = a.get(Key::Icons) == 2;
         let radius = if matches!(n.face, Face::Row(_) | Face::Track) || liquid && !primary {
             8.
@@ -460,7 +464,7 @@ impl Canvas<'_> {
             };
             let selected = open.max(if n.selected { 0.55 } else { 0. });
             self.highlight(
-                r.inset(1. - open),
+                feedback.inset(-open),
                 radius,
                 hot.max(focused * 0.7),
                 down,
@@ -468,7 +472,7 @@ impl Canvas<'_> {
             );
         }
         if focus {
-            self.shape(r.inset(1.), radius, c.focus, 1., 1.8)
+            self.shape(feedback, radius, c.focus, 1., 1.8)
         }
         let fg = if primary && !liquid && a.get(Key::Icons) != 1 {
             c.ink
@@ -566,7 +570,10 @@ impl Canvas<'_> {
             {
                 self.media_icon(r, n.action, fg)?
             }
-            Face::Icon(_) if primary => self.play_pause(r, self.feedback.pause, fg)?,
+            Face::Icon(_) if primary => {
+                let icon = if wide_play { r.inset(3.) } else { r };
+                self.play_pause(icon, self.feedback.pause, fg)?
+            }
             Face::Icon(_)
                 if liquid
                     && matches!(

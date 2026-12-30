@@ -64,6 +64,8 @@ impl Command {
 pub enum Event {
     Loaded,
     Restart,
+    /// Refresh the timeline even if playback is paused and no restart follows.
+    SeekFailed,
     VideoChanged,
     End,
     Shutdown,

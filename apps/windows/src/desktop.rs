@@ -363,7 +363,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                                     )?;
                                 }
                             }
-                            Event::VideoChanged => {}
+                            Event::VideoChanged | Event::SeekFailed => {}
                             Event::End => {
                                 profile.record("eof");
                                 let count = initial

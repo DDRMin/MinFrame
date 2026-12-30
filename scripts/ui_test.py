@@ -170,6 +170,52 @@ def check_popup_clicks():
             "Audio","Subtitles","Playlist","Play","Audio","Subtitles","Play"]
         assert "stage=Playing" in events.split("event=action")[-1]
 
+def check_timeline():
+    with launch("timeline","avc","layout=4\nmaterial=1\nvisibility=1\nmotion=3") as (log,key,post,size,shot):
+        scale=ui.GetDpiForWindow(key.hwnd)/96
+        size(round(660*scale),round(380*scale))
+        client=w.RECT()
+        if not ui.GetClientRect(key.hwnd,c.byref(client)):raise c.WinError()
+        # Press the outer edge of the enlarged Wide play/pause target.
+        play=((client.bottom-round(52*scale))<<16)|int(client.right/2+20.5*scale)
+        post(0x200,0,play)
+        post(0x201,1,play)
+        post(0x202,0,play)
+        wait_for(key.proc,log,"event=ui stage=Paused")
+        inset=97*scale
+        def point(fraction):
+            return ((client.bottom-round(86*scale))<<16)|round(inset+(client.right-2*inset)*fraction)
+        def reports():
+            return log.read_text(encoding="utf8").split("event=ui_commit message=514 ")[2:]
+        targets=[.75,.25,.6]
+        for fraction in targets:
+            post(0x201,1,point(.5))
+            post(0x200,1,point(fraction))
+            post(0x202,0,point(fraction))
+        pattern=r"timeline=Some\(([\d.]+)\)"
+        for _ in range(120):
+            time.sleep(.025)
+            commits=reports()
+            if len(commits)==len(targets) and re.search(r"event=restart .*position=Some\(6\.",commits[-1]):break
+        else:raise AssertionError(commits)
+        for target,commit in zip(targets,commits):
+            # Check the actual slider value on button-up, before any wakeup.
+            values=re.findall(pattern,commit)
+            assert values and abs(float(values[0])-target)<.003,values
+        assert all(abs(float(v)-targets[-1])<.01 for v in values),values
+        key(32)
+        # A single backward click while playing must hand back to the live clock.
+        post(0x201,1,point(.2))
+        post(0x202,0,point(.2))
+        for _ in range(30):
+            post(0x800c)
+            time.sleep(.08)
+            commits=reports()
+            values=re.findall(pattern,commits[-1])
+            if len(commits)==4 and values and .23<float(values[-1])<.4:break
+        else:raise AssertionError(commits)
+        assert abs(float(values[0])-.2)<.003 and all(.19<float(v)<.4 for v in values),values
+
 def check_fullscreen_controls():
     choices="layout=4\nmaterial=1\nchrome=1\ntimeout=0"
     with launch("fullscreen-controls","avc",choices) as (log,key,post,size,shot):
@@ -297,6 +343,7 @@ def main():
     check_series()
     check_taskbar()
     check_popup_clicks()
+    check_timeline()
     check_fullscreen_controls()
     check_bar_preference()
     with launch("transport","avc","visibility=1") as (log,key,post,size,shot):
