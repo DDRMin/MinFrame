@@ -2,6 +2,8 @@
 
 ## Distribution tools · 2026-12-30
 
+For the [license audit](NATIVE-AUDIT.md) use Python 3.11+, the matching Rust toolchain with rust-docs, and `cargo fetch --locked` to cache all registry archives, including dependencies outside the Windows build. Only the native x64 MSVC target is built. The private SDK backup is in the ignored native tree alongside the investigation inputs.
+
 The native x64 environment probe passed with Rust and Cargo 1.101.0, VS 18 Build Tools, Python 3.15.3 and the existing hardware. The workspace now links the static MSVC CRT. [Packaging](RELEASE.md) used the installed 7-Zip 26.06 x64 to extract pinned compiler files under target, without installing NSIS. WinGet 1.30.320 validated the development preview. The local actionlint 1.7.12 AMD64 ZIP matched SHA-256 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`. It is optional. No machine installations or system settings changes were required.
 
 ## Native input qualification · 2026-12-29

@@ -105,17 +105,24 @@ def audit(path, dump):
     return dict(file=path.name, sha256=digest(path), imports=imports, machine="AMD64 PE32+")
 
 
+SDK_URL = "https://github.com/DDRMin/MinFrame/releases/download/sdk-mpv-5338090df/libmpv.zip"
+
+
 def prepare(work, fetch):
-    archive = obtain(TARGET / "audit/libmpv.zip",
-        os.getenv("MINFRAME_SDK_URL") or "https://github.com/mpv-player/mpv/releases/download/git-release/"
-        "libmpv-v0.42.0-dev-g5338090df-52123054167-x86_64-w64-mingw32-lgpl.zip",
-        VERIFY["ARCHIVE"], fetch)
+    from license_audit import BACKUP
+    path = TARGET / "audit/libmpv.zip"
+    if not path.exists() and (BACKUP / "libmpv.zip").exists():
+        path = BACKUP / "libmpv.zip"
+    url = os.getenv("MINFRAME_SDK_URL")
+    if (fetch and not path.exists() or os.getenv("GITHUB_ACTIONS") == "true") and url != SDK_URL:
+        raise ValueError("Set MINFRAME_SDK_URL to the approved SDK release asset. See docs/RELEASE.md")
+    archive = obtain(path, url, VERIFY["ARCHIVE"], fetch)
     sdk = work / "sdk"
     with zipfile.ZipFile(archive) as z:
         for name, pin in VERIFY["PINS"].items():
             checked(Path(z.extract(name, sdk)), pin)
     run("pwsh", "-NoProfile", "-File", ROOT / "scripts/stage.ps1", "-Dll", sdk / VERIFY["DLL"])
-    run("python", ROOT / "scripts/verify-engine.py", "--sdk", sdk)
+    run("python", ROOT / "scripts/verify-engine.py", "--sdk", sdk, "--archive", archive)
     archive = obtain(TARGET / "nsis-amd64.exe",
         f"https://github.com/negrutiu/nsis/releases/download/v{NSIS}/nsis-{NSIS}-negrutiu-amd64.exe",
         NSIS_HASH, fetch)
@@ -128,25 +135,6 @@ def prepare(work, fetch):
         if name.startswith("Bin/") or name.endswith("unicode"):
             pe(path)
     return sdk, tools
-
-
-def licenses(stage):
-    metadata = json.loads(output("cargo", "metadata", "--locked", "--offline", "--format-version",
-                                 "1", "--filter-platform", TRIPLE))
-    packages = []
-    with (stage / "Rust-licenses.txt").open("w", encoding="utf8") as notices:
-        for p in metadata["packages"]:
-            if p["source"] is None:
-                continue
-            packages.append({k: p[k] for k in ("name", "version", "license", "repository", "source")})
-            folder = Path(p["manifest_path"]).parent
-            files = sorted(folder.glob("license*"))
-            if not files or not p["license"]:
-                raise ValueError(f"Review license for {p['name']}")
-            print(p["name"], p["version"], p["license"], file=notices)
-            for file in files:
-                print(file.read_text(encoding="utf8"), file=notices)
-    return packages
 
 
 def sign(path):
@@ -199,11 +187,24 @@ def package(work, dest, args):
         shutil.copyfile(sdk / name, stage / name)
     shutil.copyfile(ASSETS / "NOTICE.txt", stage / "NOTICE.txt")
     shutil.copyfile(tools / "COPYING", stage / "NSIS-COPYING.txt")
-    inventory = dict(version=VERSION, rust=licenses(stage),
+    from license_audit import app_source, bundle
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "ARTWORK.md"):
+        shutil.copyfile(ROOT / name, stage / name)
+    shutil.copyfile(ROOT / "docs/LIBRARY-REPLACEMENT.md", stage / "LIBRARY-REPLACEMENT.md")
+    shutil.copyfile(ASSETS / "sdk-audit.json", stage / "sdk-audit.json")
+    evidence = json.loads((stage / "sdk-audit.json").read_bytes())
+    if evidence["sdk_sha256"] != VERIFY["ARCHIVE"] or any(
+            evidence["members"][key] != pin for key, pin in VERIFY["PINS"].items()):
+        raise ValueError("SDK audit does not match pins")
+    packages, archives = bundle(stage)
+    inventory = dict(version=VERSION, rust=packages, sdk_review=evidence["status"],
+                     licenses_sha256=digest(stage / "LICENSES.zip"),
                      native=[audit(stage / n, dump) for n in ("minframe.exe", "libmpv-2.dll")],
                      nsis=NSIS, nsis_sha256=NSIS_HASH, libmpv_archive=VERIFY["ARCHIVE"])
     (stage / "dependencies.json").write_text(json.dumps(inventory, indent=2), encoding="utf8")
     dest.mkdir(exist_ok=True)
+    if args.release and (inventory.get("sdk_review") != "approved" or any(dest.iterdir())):
+        raise ValueError("Release requires an approved SDK and empty distribution directory")
     portable = dest / f"{NAME}-portable.zip"
     setup = dest / f"{NAME}-setup.exe"
     with zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED) as z:
@@ -216,9 +217,21 @@ def package(work, dest, args):
     inventory["setup"] = host(work, tools, stage, setup, False, dump)
     inventory["revision"] = output("git", "rev-parse", "HEAD").strip()
     inventory["dirty"] = bool(output("git", "status", "--porcelain"))
+    if args.release and inventory["dirty"]:
+        raise ValueError("Release requires a clean checkout")
     report = dest / "inventory.json"
     report.write_text(json.dumps(inventory, indent=2), encoding="utf8")
-    sums = "".join(f"{digest(p)}  {p.name}\n" for p in (setup, portable, report))
+    source = dest / f"{NAME}-source.zip"
+    app_source(source, archives)
+    files = [setup, portable, source, report]
+    if args.release:
+        from release_guard import check_native_source, sdk_review
+        native = obtain(ROOT / "native/sdk-mpv-5338090df/libmpv-source.zip",
+                        SDK_URL.replace("libmpv.zip", "libmpv-source.zip"), sdk_review(), args.fetch)
+        check_native_source(native)
+        files.append(dest / native.name)
+        shutil.copyfile(native, files[-1])
+    sums = "".join(f"{digest(p)}  {p.name}\n" for p in files)
     (dest / "SHA256SUMS.txt").write_text(sums, encoding="ascii")
     print(sums)
 

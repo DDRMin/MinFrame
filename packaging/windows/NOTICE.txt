@@ -1,11 +1,15 @@
 MinFrame by DDRMin
 
-Local evaluation build. No permission to redistribute MinFrame or its
-artwork has been granted. The third-party components retain their own
-license terms. Distribution review is incomplete.
+Local evaluation build. MinFrame application code is GPL-3.0-or-later.
+See LICENSE and ARTWORK.md (CC0-1.0 for listed original artwork).
+The SDK redistribution audit is incomplete. Keep binaries local.
 
-MinFrame uses libmpv, FFmpeg, libass and libplacebo. See LICENSE.LGPL,
-build-details.md, Rust-licenses.txt and dependencies.json in this folder.
+MinFrame uses libmpv, FFmpeg, libass, libplacebo and other components.
+See THIRD_PARTY_NOTICES.md, LICENSES.zip, LICENSE.LGPL, sdk-audit.json,
+build-details.md, Rust-licenses.txt, NSIS-COPYING.txt and dependencies.json.
+Library modification and debugging are permitted. For instructions see
+LIBRARY-REPLACEMENT.md.
+
 mpv source revision 5338090dfa2481ae6097ec998b514516c5bd3f7c
 https://github.com/mpv-player/mpv
 FFmpeg source revision a37b4b5101bc0900e54d1d017bc31b345572cec7
@@ -13,4 +17,4 @@ https://github.com/FFmpeg/FFmpeg
 
 These references do not constitute a corresponding-source offer.
 Complete linked component notices and relinking materials are pending.
-The installer uses NSIS with zlib compression. See NSIS-COPYING.txt.
+The installer uses NSIS with zlib compression.

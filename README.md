@@ -6,7 +6,13 @@ Native Windows 11 x64 media player by DDRMin · 0.1.0-dev
 
 This development build plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback.
 
-For the offline per-user installer, portable ZIP, checksums, WinGet manifests and draft workflows see the [Windows release guide](docs/RELEASE.md). Local builds are for evaluation. Redistribution remains [blocked](docs/DEPENDENCIES.md).
+## License and distribution
+
+MinFrame is free software. You may use, modify and redistribute the original application code under [GPL-3.0-or-later](LICENSE), without warranty. [Listed original artwork](ARTWORK.md) is dedicated under CC0-1.0 to the extent DDRMin controls the rights. Third-party works keep their [own terms](THIRD_PARTY_NOTICES.md).
+
+**Keep the current SDK, installer and portable binaries local.** The [native audit](docs/NATIVE-AUDIT.md) has open source and linkage questions. You can build the application without the SDK. See [using a locally modified engine](docs/LIBRARY-REPLACEMENT.md) for compatible DLLs.
+
+For the offline per-user installer, portable ZIP, checksums, WinGet manifests and release workflows see the [Windows release guide](docs/RELEASE.md).
 
 ## Run from this workspace
 
@@ -39,4 +45,4 @@ Press I for a snapshot or launch with `--diagnostics` for one-second samples on 
 
 The existing `target/audit` inputs are local and ignored. **Avoid cargo clean in this checkout** until these inputs are backed up. For a fresh checkout see [dependency setup](docs/DEPENDENCIES.md). Run `scripts/smoke.ps1` on a desktop with FFmpeg for a short interactive display test.
 
-See [current results and limitations](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md), [development](docs/DEVELOPMENT.md), [environment](docs/ENVIRONMENT.md), [benchmarks](docs/BENCHMARKING.md), [requirements](docs/REQUIREMENTS.md) and [roadmap](docs/ROADMAP.md). License selection and redistribution are pending review.
+See [current results and limitations](docs/STATUS.md), [architecture](docs/ARCHITECTURE.md), [development](docs/DEVELOPMENT.md), [environment](docs/ENVIRONMENT.md), [benchmarks](docs/BENCHMARKING.md), [requirements](docs/REQUIREMENTS.md) and [roadmap](docs/ROADMAP.md).

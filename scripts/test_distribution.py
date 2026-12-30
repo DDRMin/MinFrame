@@ -2,6 +2,8 @@
 import argparse
 import ctypes as c
 from ctypes import wintypes as w
+import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -192,9 +194,14 @@ def main():
     parser.add_argument("--desktop", type=Path, help="Use a local audio/video clip and capture setup")
     parser.add_argument("--previous", type=Path, help="Reviewed previous installer")
     args = parser.parse_args()
+    expected = {SETUP.name, PORTABLE.name, f"{NAME}-source.zip", "inventory.json"}
+    if (DIST / "libmpv-source.zip").exists():
+        expected.add("libmpv-source.zip")
     for line in (DIST / "SHA256SUMS.txt").read_text().splitlines():
         sha, name = line.split("  ")
-        require(Path(name).name == name and digest(DIST / name) == sha, "Checksum mismatch")
+        require(name in expected and digest(DIST / name) == sha, "Checksum mismatch")
+        expected.remove(name)
+    require(not expected, "Missing checksums")
     clean()
     pe(SETUP)
     with tempfile.TemporaryDirectory(dir=TARGET) as temp, patch.dict(os.environ, TEMP=temp, TMP=temp):
@@ -206,6 +213,24 @@ def main():
         for file in ("minframe.exe", "libmpv-2.dll"):
             pe(portable / file)
         require((portable / "MinFrame.portable").is_file(), "Missing portable marker")
+        documents = ("LICENSE", "LICENSES.zip", "ARTWORK.md", "THIRD_PARTY_NOTICES.md",
+                     "LIBRARY-REPLACEMENT.md", "sdk-audit.json", "NOTICE.txt", "LICENSE.LGPL",
+                     "Rust-licenses.txt", "NSIS-COPYING.txt", "build-details.md", "dependencies.json")
+        with zipfile.ZipFile(portable / "LICENSES.zip") as notices:
+            require(notices.testzip() is None, "Damaged notices")
+            for name in ("LICENSES/CC0-1.0.txt", "LICENSES/LGPL-3.0.txt", "LICENSES/rust/inventory.json",
+                         "rust-toolchain/COPYRIGHT-library.html"):
+                require(bool(notices.read(name)), f"Missing {name}")
+        with zipfile.ZipFile(DIST / f"{NAME}-source.zip") as source:
+            require(source.testzip() is None, "Damaged sources")
+            records = json.loads(source.read("MinFrame/LICENSES/rust/inventory.json"))
+            require(records == json.loads((portable / "dependencies.json").read_bytes())["rust"],
+                    "Rust inventory differs from the distributed sources")
+            for record in records:
+                crate = f"crates-io/{record['name']}-{record['version']}.crate"
+                require(hashlib.sha256(source.read(crate)).hexdigest() == record["sha256"], "Wrong crate source")
+            for name in ("LICENSE", "ARTWORK.md", "THIRD_PARTY_NOTICES.md"):
+                require(source.read("MinFrame/" + name) == (portable / name).read_bytes(), "Notice mismatch")
         run(SETUP, "/S", "/D=relative", expected=87)
         run(SETUP, "/S", f"/D={portable}", expected=87)
         try:
@@ -223,7 +248,7 @@ def main():
             require(value(SHELL) == "Play with MinFrame", "Missing context menu")
             for csidl in (2, 16):
                 require((shell_folder(csidl) / "MinFrame.lnk").is_file(), "Missing shortcut")
-            for file in ("minframe.exe", "libmpv-2.dll"):
+            for file in ("minframe.exe", "libmpv-2.dll", *documents):
                 require(digest(folder / file) == digest(portable / file), "Binary mismatch")
             pe(folder / "Uninstall.exe")
             unexpected = folder / "user.txt"

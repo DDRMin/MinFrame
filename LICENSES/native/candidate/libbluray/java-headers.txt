@@ -1,0 +1,1872 @@
+org/objectweb/asm/AnnotationVisitor
+org/objectweb/asm/AnnotationWriter
+org/objectweb/asm/Attribute
+org/objectweb/asm/ByteVector
+org/objectweb/asm/ClassReader
+org/objectweb/asm/ClassVisitor
+org/objectweb/asm/ClassWriter
+org/objectweb/asm/Edge
+org/objectweb/asm/FieldVisitor
+org/objectweb/asm/FieldWriter
+org/objectweb/asm/Frame
+org/objectweb/asm/Handle
+org/objectweb/asm/Handler
+org/objectweb/asm/Item
+org/objectweb/asm/Label
+org/objectweb/asm/MethodVisitor
+org/objectweb/asm/MethodWriter
+org/objectweb/asm/Opcodes
+org/objectweb/asm/Type
+org/objectweb/asm/commons/LocalVariablesSorter
+org/objectweb/asm/commons/Remapper
+org/objectweb/asm/commons/RemappingAnnotationAdapter
+org/objectweb/asm/commons/RemappingClassAdapter
+org/objectweb/asm/commons/RemappingFieldAdapter
+org/objectweb/asm/commons/RemappingMethodAdapter
+org/objectweb/asm/commons/RemappingSignatureAdapter
+org/objectweb/asm/commons/SimpleRemapper
+org/objectweb/asm/signature/SignatureReader
+org/objectweb/asm/signature/SignatureVisitor
+org/objectweb/asm/signature/SignatureWriter
+/***
+ * ASM: a very small and fast Java bytecode manipulation framework
+ * Copyright (c) 2000-2011 INRIA, France Telecom
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holders nor the names of its
+ *    contributors may be used to endorse or promote products derived from
+ *    this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+org/objectweb/asm/Context
+/***
+ * ASM: a very small and fast Java bytecode manipulation framework
+ * Copyright (c) 2000-2011 INRIA, France Telecom
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holders nor the names of its
+ *    contributors may be used to endorse or promote products derived from
+ *    this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+org/objectweb/asm/TypePath
+org/objectweb/asm/TypeReference
+/***
+ * ASM: a very small and fast Java bytecode manipulation framework
+ * Copyright (c) 2000-2013 INRIA, France Telecom
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holders nor the names of its
+ *    contributors may be used to endorse or promote products derived from
+ *    this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+ * THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+java/awt/event/FocusEvent
+sun/awt/CausedFocusEvent
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2019  libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDGraphics
+java/awt/Font
+java/awt/PolyEdge
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2014  libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDGraphicsConfiguration
+java/awt/BDGraphicsConfiguration
+java/awt/BDGraphicsConfigurationBase
+java/awt/BDRootWindow
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  Libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDToolkit
+org/dvb/ui/DVBGraphicsImpl
+java/awt/image/BufferedImage
+org/dvb/ui/DVBGraphicsImpl
+sun/awt/KeyboardFocusManagerPeerProvider
+sun/awt/image/BufferedImagePeer
+com/aacsla/bluray/mc/CompleteTransactionEvent
+com/aacsla/bluray/mc/MCCancelEvent
+com/aacsla/bluray/mc/MCCompleteEvent
+com/aacsla/bluray/mc/MCErrorEvent
+com/aacsla/bluray/mc/MCEvent
+com/aacsla/bluray/mc/MCEventListener
+com/aacsla/bluray/mc/MCException
+com/aacsla/bluray/mc/MCMAvailableEvent
+com/aacsla/bluray/mc/MCOT
+com/aacsla/bluray/mc/MCProgress
+com/aacsla/bluray/mc/MCStartEvent
+com/aacsla/bluray/mc/MCStopEvent
+com/aacsla/bluray/mc/ManagedCopy
+com/aacsla/bluray/mt/MCMTransaction
+com/aacsla/bluray/online/ContentAttribute
+com/aacsla/bluray/online/DeviceAttribute
+com/aacsla/bluray/online/EnablePermission
+com/aacsla/bluray/online/MediaAttribute
+java/awt/BDFontMetrics
+java/awt/BDGraphicsEnvironment
+java/awt/BDImage
+java/awt/BDImageConsumer
+java/awt/BDWindowGraphics
+org/bluray/bdplus/Status
+org/bluray/bdplus/StatusListener
+org/videolan/Arrays
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/io/BDFileSystemImpl
+java/io/FileInputStream
+java/io/BDFileSystemImpl
+java/io/FileInputStream
+java/awt/BDGraphicsDevice
+java/io/DefaultFileSystem
+javax/media/Manager
+javax/media/SystemTimeBase
+javax/media/protocol/URLSourceStream
+javax/microedition/xlet/UnavailableContainerException
+javax/microedition/xlet/XletContext
+javax/tv/service/RatingDimensionImpl
+javax/tv/service/navigation/ServiceIteratorImpl
+javax/tv/service/navigation/ServiceListImpl
+javax/tv/service/transport/TransportImpl
+org/bluray/ti/DiscImpl
+org/dvb/io/ixc/IxcRegistry
+org/videolan/BDJAction
+org/videolan/BDJActionManager
+org/videolan/BDJActionQueue
+org/videolan/BDJAppProxy
+org/videolan/BDJAppsDatabase
+org/videolan/BDJLoaderCallback
+org/videolan/Copy
+org/videolan/IxcRegistryImpl
+org/videolan/TitleInfo
+org/videolan/media/content/BDHandler
+org/videolan/media/content/PlayerManager
+org/videolan/media/content/audio/Handler
+org/videolan/media/content/playlist/VideoControl
+org/videolan/media/content/sound/Handler
+org/videolan/media/content/video/dvb/mpeg/drip/Handler
+org/videolan/media/content/video/dvb/mpeg/drip/VideoControl
+org/videolan/media/protocol/bd/DataSource
+org/videolan/media/protocol/dripfeed/DataSource
+/*
+ * This file is part of libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/LockFile
+org/videolan/LockFile
+org/videolan/BDJSocketFactory
+org/videolan/BDJSockets
+org/videolan/BUMFAsset
+org/videolan/BUMFParser
+org/videolan/CacheDir
+org/videolan/VFSCache
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2014  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/PortingHelper
+org/videolan/PortingHelper
+java/awt/Area
+java/awt/BDOffScreenImageSource
+org/blurayx/s3d/media/AlignedSubtitleChangeEvent
+org/videolan/media/protocol/file/DataSource
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2013  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDGraphics
+java/awt/BDGraphicsBase
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012-2014  libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDToolkit
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  libbluray
+ * Copyright (C) 2012  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/peer/BDComponentPeer
+java/awt/peer/BDKeyboardFocusManagerPeer
+org/videolan/Logger
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/peer/BDFramePeer
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012-2019  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+sun/awt/PlatformGraphicsInfo
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2021  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDJHelper
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  Libbluray
+ * Copyright (C) 2013  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/awt/BDToolkitBase
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012      libbluray
+ * Copyright (C) 2012-2014 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+java/io/BDFileSystem
+/*
+ * This file is part of libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Wrapper for java.io.FileSystem class.
+ *
+ * - resolve relative files to Xlet home directory.
+ * - replace getBooleanAttributes() for relative paths.
+ *   Pretend files exist, if those are in xlet home directory (inside .jar).
+ *   No other relative paths are allowed.
+ */
+
+javax/media/CachingControl
+javax/media/CachingControlEvent
+javax/media/Clock
+javax/media/ClockStartedError
+javax/media/ClockStoppedException
+javax/media/ConnectionErrorEvent
+javax/media/Control
+javax/media/Controller
+javax/media/ControllerClosedEvent
+javax/media/ControllerErrorEvent
+javax/media/ControllerEvent
+javax/media/ControllerListener
+javax/media/DataStarvedEvent
+javax/media/DeallocateEvent
+javax/media/Duration
+javax/media/DurationUpdateEvent
+javax/media/EndOfMediaEvent
+javax/media/GainChangeEvent
+javax/media/GainChangeListener
+javax/media/GainControl
+javax/media/IncompatibleSourceException
+javax/media/IncompatibleTimeBaseException
+javax/media/InternalErrorEvent
+javax/media/MediaError
+javax/media/MediaEvent
+javax/media/MediaException
+javax/media/MediaHandler
+javax/media/MediaLocator
+javax/media/MediaProxy
+javax/media/MediaTimeSetEvent
+javax/media/NoDataSourceException
+javax/media/NoPlayerException
+javax/media/NotPrefetchedError
+javax/media/NotRealizedError
+javax/media/PackageManager
+javax/media/Player
+javax/media/PrefetchCompleteEvent
+javax/media/RateChangeEvent
+javax/media/RealizeCompleteEvent
+javax/media/ResourceUnavailableEvent
+javax/media/RestartingEvent
+javax/media/StartEvent
+javax/media/StopAtTimeEvent
+javax/media/StopByRequestEvent
+javax/media/StopEvent
+javax/media/StopTimeChangeEvent
+javax/media/StopTimeSetError
+javax/media/Time
+javax/media/TimeBase
+javax/media/TransitionEvent
+javax/media/protocol/ContentDescriptor
+javax/media/protocol/Controls
+javax/media/protocol/DataSource
+javax/media/protocol/Positionable
+javax/media/protocol/PullDataSource
+javax/media/protocol/PullSourceStream
+javax/media/protocol/PushDataSource
+javax/media/protocol/PushSourceStream
+javax/media/protocol/RateConfiguration
+javax/media/protocol/RateConfigureable
+javax/media/protocol/RateRange
+javax/media/protocol/Seekable
+javax/media/protocol/SourceStream
+javax/media/protocol/SourceTransferHandler
+javax/media/protocol/URLDataSource
+javax/tv/graphics/AlphaColor
+javax/tv/graphics/TVContainer
+javax/tv/locator/InvalidLocatorException
+javax/tv/locator/Locator
+javax/tv/locator/LocatorFactory
+javax/tv/locator/LocatorFactoryImpl
+javax/tv/locator/LocatorImpl
+javax/tv/locator/MalformedLocatorException
+javax/tv/media/AWTVideoSize
+javax/tv/media/AWTVideoSizeControl
+javax/tv/media/MediaSelectCARefusedEvent
+javax/tv/media/MediaSelectControl
+javax/tv/media/MediaSelectEvent
+javax/tv/media/MediaSelectFailedEvent
+javax/tv/media/MediaSelectListener
+javax/tv/media/MediaSelectPermission
+javax/tv/media/MediaSelectSucceededEvent
+javax/tv/service/RatingDimension
+javax/tv/service/ReadPermission
+javax/tv/service/SIChangeEvent
+javax/tv/service/SIChangeListener
+javax/tv/service/SIChangeType
+javax/tv/service/SIElement
+javax/tv/service/SIException
+javax/tv/service/SIManager
+javax/tv/service/SIManagerImpl
+javax/tv/service/SIRequest
+javax/tv/service/SIRequestFailureType
+javax/tv/service/SIRequestor
+javax/tv/service/SIRequestorImpl
+javax/tv/service/SIRetrievable
+javax/tv/service/Service
+javax/tv/service/ServiceInformationType
+javax/tv/service/ServiceMinorNumber
+javax/tv/service/ServiceNumber
+javax/tv/service/ServiceType
+javax/tv/service/guide/ContentRatingAdvisory
+javax/tv/service/guide/ProgramEvent
+javax/tv/service/guide/ProgramEventDescription
+javax/tv/service/guide/ProgramSchedule
+javax/tv/service/guide/ProgramScheduleChangeType
+javax/tv/service/guide/ProgramScheduleEvent
+javax/tv/service/guide/ProgramScheduleListener
+javax/tv/service/navigation/CAIdentification
+javax/tv/service/navigation/DeliverySystemType
+javax/tv/service/navigation/FavoriteServicesName
+javax/tv/service/navigation/FilterNotSupportedException
+javax/tv/service/navigation/LocatorFilter
+javax/tv/service/navigation/PreferenceFilter
+javax/tv/service/navigation/ServiceComponent
+javax/tv/service/navigation/ServiceComponentChangeEvent
+javax/tv/service/navigation/ServiceComponentChangeListener
+javax/tv/service/navigation/ServiceDescription
+javax/tv/service/navigation/ServiceDetails
+javax/tv/service/navigation/ServiceDetailsSIChangeEvent
+javax/tv/service/navigation/ServiceFilter
+javax/tv/service/navigation/ServiceIterator
+javax/tv/service/navigation/ServiceList
+javax/tv/service/navigation/ServiceProviderInformation
+javax/tv/service/navigation/ServiceTypeFilter
+javax/tv/service/navigation/SortNotAvailableException
+javax/tv/service/navigation/StreamType
+javax/tv/service/selection/AlternativeContentEvent
+javax/tv/service/selection/InsufficientResourcesException
+javax/tv/service/selection/InvalidServiceComponentException
+javax/tv/service/selection/NormalContentEvent
+javax/tv/service/selection/PresentationChangedEvent
+javax/tv/service/selection/PresentationTerminatedEvent
+javax/tv/service/selection/SelectPermission
+javax/tv/service/selection/SelectionFailedEvent
+javax/tv/service/selection/ServiceContentHandler
+javax/tv/service/selection/ServiceContext
+javax/tv/service/selection/ServiceContextDestroyedEvent
+javax/tv/service/selection/ServiceContextEvent
+javax/tv/service/selection/ServiceContextException
+javax/tv/service/selection/ServiceContextFactory
+javax/tv/service/selection/ServiceContextFactoryImpl
+javax/tv/service/selection/ServiceContextListener
+javax/tv/service/selection/ServiceContextPermission
+javax/tv/service/selection/ServiceMediaHandler
+javax/tv/service/transport/Bouquet
+javax/tv/service/transport/BouquetChangeEvent
+javax/tv/service/transport/BouquetChangeListener
+javax/tv/service/transport/BouquetCollection
+javax/tv/service/transport/Network
+javax/tv/service/transport/NetworkChangeEvent
+javax/tv/service/transport/NetworkChangeListener
+javax/tv/service/transport/NetworkCollection
+javax/tv/service/transport/ServiceDetailsChangeEvent
+javax/tv/service/transport/ServiceDetailsChangeListener
+javax/tv/service/transport/Transport
+javax/tv/service/transport/TransportSIChangeEvent
+javax/tv/service/transport/TransportStream
+javax/tv/service/transport/TransportStreamChangeEvent
+javax/tv/service/transport/TransportStreamChangeListener
+javax/tv/service/transport/TransportStreamCollection
+javax/tv/xlet/Xlet
+javax/tv/xlet/XletContext
+javax/tv/xlet/XletStateChangeException
+org/bluray/application/AppAttributes
+org/bluray/media/AngleChangeEvent
+org/bluray/media/AngleChangeListener
+org/bluray/media/AngleControl
+org/bluray/media/AsynchronousPiPControl
+org/bluray/media/AudioControl
+org/bluray/media/AudioMetadataControl
+org/bluray/media/InvalidAngleException
+org/bluray/media/InvalidPlayListException
+org/bluray/media/OverallGainControl
+org/bluray/media/PanningChangeEvent
+org/bluray/media/PanningChangeListener
+org/bluray/media/PanningControl
+org/bluray/media/PiPControl
+org/bluray/media/PiPStatusEvent
+org/bluray/media/PiPStatusListener
+org/bluray/media/PlayListChangeControl
+org/bluray/media/PlaybackControl
+org/bluray/media/PlaybackListener
+org/bluray/media/PlaybackMarkEvent
+org/bluray/media/PlaybackPlayItemEvent
+org/bluray/media/PrimaryAudioControl
+org/bluray/media/PrimaryGainControl
+org/bluray/media/SecondaryAudioControl
+org/bluray/media/SecondaryGainControl
+org/bluray/media/StreamNotAvailableException
+org/bluray/media/SubtitleStyleNotAvailableException
+org/bluray/media/SubtitlingControl
+org/bluray/media/TextSubtitleNotAvailableException
+org/bluray/media/UOMaskTableChangedEvent
+org/bluray/media/UOMaskTableControl
+org/bluray/media/UOMaskTableListener
+org/bluray/media/UOMaskedEvent
+org/bluray/net/BDLocator
+org/bluray/storage/DataAreaInfo
+org/bluray/storage/StorageManager
+org/bluray/system/RegisterAccess
+org/bluray/ti/CodingType
+org/bluray/ti/DeliverySystemType
+org/bluray/ti/Disc
+org/bluray/ti/DiscEjectedEvent
+org/bluray/ti/DiscInsertedEvent
+org/bluray/ti/DiscManager
+org/bluray/ti/DiscStatusEvent
+org/bluray/ti/DiscStatusListener
+org/bluray/ti/PlayItem
+org/bluray/ti/PlayList
+org/bluray/ti/Title
+org/bluray/ti/TitleComponent
+org/bluray/ti/TitleInformationType
+org/bluray/ti/TitleType
+org/bluray/ti/selection/TitleContext
+org/bluray/ti/selection/TitleContextImpl
+org/bluray/ui/AnimationParameters
+org/bluray/ui/BDVideoConfigTemplate
+org/bluray/ui/DeviceConfigurations
+org/bluray/ui/FrameAccurateAnimationTimer
+org/bluray/ui/event/HRcEvent
+org/bluray/vfs/PreparingFailedException
+org/bluray/vfs/VFSPermission
+org/davic/media/AudioLanguageControl
+org/davic/media/FreezeControl
+org/davic/media/LanguageControl
+org/davic/media/LanguageNotAvailableException
+org/davic/media/MediaFreezeException
+org/davic/media/MediaLocator
+org/davic/media/MediaPresentedEvent
+org/davic/media/MediaTimeEvent
+org/davic/media/MediaTimeEventControl
+org/davic/media/MediaTimeEventListener
+org/davic/media/MediaTimePositionChangedEvent
+org/davic/media/MediaTimePositionControl
+org/davic/media/NotAuthorizedException
+org/davic/media/ResourceReturnedEvent
+org/davic/media/ResourceWithdrawnEvent
+org/davic/media/SubtitlingLanguageControl
+org/davic/mpeg/NotAuthorizedException
+org/davic/mpeg/NotAuthorizedInterface
+org/davic/net/InvalidLocatorException
+org/davic/net/Locator
+org/davic/net/TransportDependentLocator
+org/davic/resources/ResourceClient
+org/davic/resources/ResourceProxy
+org/davic/resources/ResourceServer
+org/davic/resources/ResourceStatusEvent
+org/davic/resources/ResourceStatusListener
+org/dvb/application/AppAttributes
+org/dvb/application/AppID
+org/dvb/application/AppIcon
+org/dvb/application/AppProxy
+org/dvb/application/AppStateChangeEvent
+org/dvb/application/AppStateChangeEventListener
+org/dvb/application/AppsControlPermission
+org/dvb/application/AppsDatabase
+org/dvb/application/AppsDatabaseEvent
+org/dvb/application/AppsDatabaseEventListener
+org/dvb/application/AppsDatabaseFilter
+org/dvb/application/CurrentServiceFilter
+org/dvb/application/DVBHTMLProxy
+org/dvb/application/DVBJProxy
+org/dvb/application/IllegalProfileParameterException
+org/dvb/application/LanguageNotAvailableException
+org/dvb/application/RunningApplicationsFilter
+org/dvb/dsmcc/AsynchronousLoadingEvent
+org/dvb/dsmcc/AsynchronousLoadingEventListener
+org/dvb/dsmcc/DSMCCException
+org/dvb/dsmcc/DSMCCObject
+org/dvb/dsmcc/DSMCCStream
+org/dvb/dsmcc/DSMCCStreamEvent
+org/dvb/dsmcc/IllegalObjectTypeException
+org/dvb/dsmcc/InsufficientResourcesEvent
+org/dvb/dsmcc/InsufficientResourcesException
+org/dvb/dsmcc/InvalidAddressException
+org/dvb/dsmcc/InvalidFormatEvent
+org/dvb/dsmcc/InvalidFormatException
+org/dvb/dsmcc/InvalidPathNameException
+org/dvb/dsmcc/InvalidPathnameEvent
+org/dvb/dsmcc/LoadingAbortedEvent
+org/dvb/dsmcc/MPEGDeliveryErrorEvent
+org/dvb/dsmcc/MPEGDeliveryException
+org/dvb/dsmcc/NPTDiscontinuityEvent
+org/dvb/dsmcc/NPTListener
+org/dvb/dsmcc/NPTPresentEvent
+org/dvb/dsmcc/NPTRate
+org/dvb/dsmcc/NPTRateChangeEvent
+org/dvb/dsmcc/NPTRemovedEvent
+org/dvb/dsmcc/NPTStatusEvent
+org/dvb/dsmcc/NotEntitledEvent
+org/dvb/dsmcc/NotEntitledException
+org/dvb/dsmcc/NotLoadedException
+org/dvb/dsmcc/NothingToAbortException
+org/dvb/dsmcc/ObjectChangeEvent
+org/dvb/dsmcc/ObjectChangeEventListener
+org/dvb/dsmcc/ServerDeliveryErrorEvent
+org/dvb/dsmcc/ServerDeliveryException
+org/dvb/dsmcc/ServiceDomain
+org/dvb/dsmcc/ServiceXFRErrorEvent
+org/dvb/dsmcc/ServiceXFRException
+org/dvb/dsmcc/ServiceXFRReference
+org/dvb/dsmcc/StreamEvent
+org/dvb/dsmcc/StreamEventListener
+org/dvb/dsmcc/SuccessEvent
+org/dvb/dsmcc/UnknownEventException
+org/dvb/event/EventManager
+org/dvb/event/OverallRepository
+org/dvb/event/RepositoryDescriptor
+org/dvb/event/UserEvent
+org/dvb/event/UserEventAvailableEvent
+org/dvb/event/UserEventListener
+org/dvb/event/UserEventRepository
+org/dvb/event/UserEventUnavailableEvent
+org/dvb/io/persistent/FileAccessPermissions
+org/dvb/io/persistent/FileAttributes
+org/dvb/lang/DVBClassLoader
+org/dvb/lang/DVBClassLoaderImpl
+org/dvb/media/ActiveFormatDescriptionChangedEvent
+org/dvb/media/AspectRatioChangedEvent
+org/dvb/media/BackgroundVideoPresentationControl
+org/dvb/media/CAException
+org/dvb/media/CAStopEvent
+org/dvb/media/DFCChangedEvent
+org/dvb/media/DVBMediaSelectControl
+org/dvb/media/DripFeedDataSource
+org/dvb/media/DripFeedPermission
+org/dvb/media/NoComponentSelectedEvent
+org/dvb/media/PresentationChangedEvent
+org/dvb/media/ServiceRemovedEvent
+org/dvb/media/StopByResourceLossEvent
+org/dvb/media/SubtitleAvailableEvent
+org/dvb/media/SubtitleListener
+org/dvb/media/SubtitleNotAvailableEvent
+org/dvb/media/SubtitleNotSelectedEvent
+org/dvb/media/SubtitleSelectedEvent
+org/dvb/media/SubtitlingEventControl
+org/dvb/media/VideoFormatControl
+org/dvb/media/VideoFormatEvent
+org/dvb/media/VideoFormatListener
+org/dvb/media/VideoPresentationControl
+org/dvb/media/VideoTransformation
+org/dvb/test/DVBTest
+org/dvb/ui/DVBColor
+org/dvb/ui/DVBGraphics
+org/dvb/ui/DVBRasterFormatException
+org/dvb/ui/DVBTextLayoutManager
+org/dvb/ui/FontFormatException
+org/dvb/ui/FontNotAvailableException
+org/dvb/ui/TestOpacity
+org/dvb/ui/TextOverflowListener
+org/dvb/ui/UnsupportedDrawingOperationException
+org/dvb/user/Facility
+org/dvb/user/GeneralPreference
+org/dvb/user/Preference
+org/dvb/user/UnsupportedPreferenceException
+org/dvb/user/UserPreferenceChangeEvent
+org/dvb/user/UserPreferenceChangeListener
+org/dvb/user/UserPreferenceManager
+org/dvb/user/UserPreferencePermission
+org/havi/ui/HActionInputPreferred
+org/havi/ui/HActionable
+org/havi/ui/HAdjustableLook
+org/havi/ui/HAdjustmentInputPreferred
+org/havi/ui/HAdjustmentValue
+org/havi/ui/HAnimateEffect
+org/havi/ui/HAnimateLook
+org/havi/ui/HAnimation
+org/havi/ui/HBackgroundConfigTemplate
+org/havi/ui/HBackgroundConfiguration
+org/havi/ui/HBackgroundImage
+org/havi/ui/HChangeData
+org/havi/ui/HComponentOrdering
+org/havi/ui/HConfigurationException
+org/havi/ui/HContainer
+org/havi/ui/HEmulatedGraphicsConfiguration
+org/havi/ui/HEmulatedGraphicsDevice
+org/havi/ui/HEventMulticaster
+org/havi/ui/HExtendedLook
+org/havi/ui/HFontCapabilities
+org/havi/ui/HGraphicsConfigTemplate
+org/havi/ui/HGraphicsConfiguration
+org/havi/ui/HImageHints
+org/havi/ui/HInvalidLookException
+org/havi/ui/HItemValue
+org/havi/ui/HKeyboardInputPreferred
+org/havi/ui/HListGroup
+org/havi/ui/HListGroupLook
+org/havi/ui/HLook
+org/havi/ui/HMatte
+org/havi/ui/HMatteException
+org/havi/ui/HMatteLayer
+org/havi/ui/HMultilineEntry
+org/havi/ui/HMultilineEntryLook
+org/havi/ui/HNavigable
+org/havi/ui/HNavigationInputPreferred
+org/havi/ui/HNoInputPreferred
+org/havi/ui/HOrientable
+org/havi/ui/HPermissionDeniedException
+org/havi/ui/HRange
+org/havi/ui/HRangeLook
+org/havi/ui/HRangeValue
+org/havi/ui/HScene
+org/havi/ui/HSceneFactory
+org/havi/ui/HSceneTemplate
+org/havi/ui/HScreen
+org/havi/ui/HScreenConfigTemplate
+org/havi/ui/HScreenConfiguration
+org/havi/ui/HScreenDimension
+org/havi/ui/HScreenPoint
+org/havi/ui/HScreenRectangle
+org/havi/ui/HSelectionInputPreferred
+org/havi/ui/HSinglelineEntry
+org/havi/ui/HSinglelineEntryLook
+org/havi/ui/HState
+org/havi/ui/HStaticAnimation
+org/havi/ui/HStaticIcon
+org/havi/ui/HStillImageBackgroundConfiguration
+org/havi/ui/HSwitchable
+org/havi/ui/HTextLayoutManager
+org/havi/ui/HTextValue
+org/havi/ui/HToggleButton
+org/havi/ui/HToggleGroup
+org/havi/ui/HUIException
+org/havi/ui/HVersion
+org/havi/ui/HVideoComponent
+org/havi/ui/HVideoConfigTemplate
+org/havi/ui/HVideoConfiguration
+org/havi/ui/event/HActionEvent
+org/havi/ui/event/HActionListener
+org/havi/ui/event/HAdjustmentEvent
+org/havi/ui/event/HAdjustmentListener
+org/havi/ui/event/HBackgroundImageEvent
+org/havi/ui/event/HBackgroundImageListener
+org/havi/ui/event/HEventGroup
+org/havi/ui/event/HEventRepresentation
+org/havi/ui/event/HFocusEvent
+org/havi/ui/event/HFocusListener
+org/havi/ui/event/HItemEvent
+org/havi/ui/event/HItemListener
+org/havi/ui/event/HKeyCapabilities
+org/havi/ui/event/HKeyEvent
+org/havi/ui/event/HKeyListener
+org/havi/ui/event/HMouseCapabilities
+org/havi/ui/event/HRcCapabilities
+org/havi/ui/event/HRcEvent
+org/havi/ui/event/HScreenConfigurationEvent
+org/havi/ui/event/HScreenConfigurationListener
+org/havi/ui/event/HScreenDeviceReleasedEvent
+org/havi/ui/event/HScreenDeviceReservedEvent
+org/havi/ui/event/HScreenLocationModifiedEvent
+org/havi/ui/event/HScreenLocationModifiedListener
+org/havi/ui/event/HTextEvent
+org/havi/ui/event/HTextListener
+org/videolan/BDJClassLoader
+org/videolan/BDJException
+org/videolan/BDJLoader
+org/videolan/BDJUtil
+org/videolan/FontIndex
+org/videolan/FontIndexData
+org/videolan/GUIManager
+org/videolan/MountException
+org/videolan/PlaylistInfo
+org/videolan/StreamInfo
+org/videolan/TIClip
+org/videolan/TIMark
+org/videolan/media/content/control/MediaTimePositionControlImpl
+org/videolan/media/content/playlist/AngleControlImpl
+org/videolan/media/content/playlist/AudioMetadataControlImpl
+org/videolan/media/content/playlist/BackgroundVideoPresentationControlImpl
+org/videolan/media/content/playlist/DVBMediaSelectControlImpl
+org/videolan/media/content/playlist/MediaTimeEventControlImpl
+org/videolan/media/content/playlist/PlayListChangeControlImpl
+org/videolan/media/content/playlist/PlaybackControlImpl
+org/videolan/media/content/playlist/StreamControl
+org/videolan/media/content/playlist/VideoFormatControlImpl
+org/videolan/media/content/video/dvb/mpeg/drip/BackgroundVideoPresentationControlImpl
+org/videolan/ti/CodingTypeHelper
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+javax/microedition/io/CommConnection
+javax/microedition/io/Connection
+javax/microedition/io/ConnectionNotFoundException
+javax/microedition/io/Connector
+javax/microedition/io/ContentConnection
+javax/microedition/io/Datagram
+javax/microedition/io/DatagramConnection
+javax/microedition/io/HttpConnection
+javax/microedition/io/HttpsConnection
+javax/microedition/io/InputConnection
+javax/microedition/io/OutputConnection
+javax/microedition/io/SecureConnection
+javax/microedition/io/SecurityInfo
+javax/microedition/io/ServerSocketConnection
+javax/microedition/io/SocketConnection
+javax/microedition/io/StreamConnection
+javax/microedition/io/StreamConnectionNotifier
+javax/microedition/io/UDPDatagramConnection
+javax/microedition/pki/Certificate
+javax/microedition/pki/CertificateException
+org/videolan/io/ConnectorImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2019  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+javax/tv/net/InterfaceMap
+javax/tv/util/TVTimer
+javax/tv/util/TVTimerImpl
+javax/tv/util/TVTimerScheduleFailedException
+javax/tv/util/TVTimerSpec
+javax/tv/util/TVTimerWentOffEvent
+javax/tv/util/TVTimerWentOffListener
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2016  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+javax/tv/service/navigation/SIElementFilter
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2015-2016  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/bluray/storage/BindingunitDataAreaInfo
+org/bluray/storage/PersistentDataAreaInfo
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2012  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/bluray/ti/PlayItemImpl
+org/bluray/ti/PlayListImpl
+org/bluray/ti/TitleComponentImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010-2015 VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/bluray/ui/FrameAccurateAnimation
+org/bluray/ui/ImageFrameAccurateAnimation
+org/bluray/ui/SyncFrameAccurateAnimation
+org/videolan/media/content/playlist/UOMaskTableControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2012  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/bluray/vfs/VFSManager
+org/dvb/ui/FontFactory
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2014  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/blurayx/s3d/media/AlignedSubtitleChangeListener
+org/blurayx/s3d/media/AlignedSubtitleControl
+org/blurayx/s3d/media/GraphicsOffsetSequenceChangeEvent
+org/blurayx/s3d/media/GraphicsOffsetSequenceChangeListener
+org/blurayx/s3d/media/GraphicsOffsetSequenceControl
+org/blurayx/s3d/system/StereoscopicRegisters
+org/blurayx/s3d/ti/StereoscopicCodingType
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2013  Libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/blurayx/s3d/ui/DirectDrawS3D
+org/blurayx/s3d/ui/HBackgroundConfigTemplateS3D
+org/blurayx/s3d/ui/HBackgroundConfigurationS3D
+org/blurayx/s3d/ui/HGraphicsConfigTemplateS3D
+org/blurayx/s3d/ui/HGraphicsConfigurationS3D
+org/blurayx/s3d/ui/HVideoConfigTemplateS3D
+org/blurayx/s3d/ui/S3DProperty
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2014  Libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/blurayx/uhd/system/UHDRegisters
+org/blurayx/uhd/ti/UHDCodingType
+org/blurayx/uhd/ui/ColorSpaceProperty
+org/blurayx/uhd/ui/DeviceConfigurationsUHD
+org/blurayx/uhd/ui/DynamicRangeProperty
+org/blurayx/uhd/ui/HBackgroundConfigurationTemplateUHD
+org/blurayx/uhd/ui/HGraphicsConfigurationTemplateUHD
+org/blurayx/uhd/ui/HVideoConfigurationTemplateUHD
+org/videolan/BDJClassLoaderAdapter
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2017  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/dvb/ui/DVBAlphaComposite
+org/dvb/ui/DVBBufferedImage
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2016  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HActionableHelper
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2026 libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ *
+ * Based on XletView implementation by Martin Sveden.
+ */
+
+org/havi/ui/HBackgroundDevice
+org/havi/ui/HGraphicsDevice
+org/havi/ui/HScreenDevice
+org/havi/ui/HVideoDevice
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2019  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HComponent
+org/havi/ui/HDefaultTextLayoutManager
+org/havi/ui/HFlatEffectMatte
+org/havi/ui/HFlatMatte
+org/havi/ui/HImageEffectMatte
+org/havi/ui/HImageMatte
+org/havi/ui/HSound
+org/havi/ui/HStaticText
+org/videolan/BDJThreadGroup
+org/videolan/BDJXletContext
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2013  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HGraphicButton
+org/havi/ui/HIcon
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2026  libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HGraphicLook
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2026  libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ *
+ * Rendering implementation based on XletView by Martin Sveden.
+ */
+
+org/havi/ui/HListElement
+org/havi/ui/HStaticRange
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2016  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HNavigableHelper
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2024 libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ *
+ * Based on XletView implementation by Martin Sveden.
+ */
+
+org/havi/ui/HText
+org/havi/ui/HTextLook
+org/havi/ui/HVisible
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2013  Petri Hintukainen <phintuka@users.sourceforge.net>
+ * Copyright (C) 2026  libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/havi/ui/HTextButton
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2024  libbluray project
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/BDJClassFilePatcher
+org/videolan/patchers/ReplaceMethodPatcher
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2020  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/BDJClassFileTransformer
+org/videolan/BDJSecurityManager
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2015  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/BDJListeners
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2013  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/BDJLoaderAdapter
+org/videolan/mmbd/LoaderAdapter
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2018  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/Libbluray
+org/videolan/media/content/playlist/Handler
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010      William Hahne
+ * Copyright (C) 2012-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/MountManager
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2014  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/StrUtil
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  Libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/backdoor/System
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2020  Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+/*
+ * Public package, exported to Xlets.
+ */
+
+org/videolan/bdjo/AppCache
+org/videolan/bdjo/AppEntry
+org/videolan/bdjo/AppProfile
+org/videolan/bdjo/Bdjo
+org/videolan/bdjo/GraphicsResolution
+org/videolan/bdjo/PlayListTable
+org/videolan/bdjo/TerminalInfo
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/control/GainControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2015  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/control/OverallGainControlImpl
+org/videolan/media/content/control/PanningControlImpl
+org/videolan/media/content/control/PrimaryGainControlImpl
+org/videolan/media/content/control/SecondaryGainControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2015  Petri Hintukainen
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/playlist/PiPControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2013-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/playlist/PrimaryAudioControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2016-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/playlist/SecondaryAudioControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2014-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/media/content/playlist/SubtitlingControlImpl
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2010  William Hahne
+ * Copyright (C) 2012-2019 Petri Hintukainen <phintuka@users.sourceforge.net>
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+org/videolan/mmbd/Adapter
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2017  VideoLAN
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */
+
+/*
+ * BD-J support classes for libmmbd
+ */
+
+sun/font/FontDesignMetrics
+/*
+ * This file is part of libbluray
+ * Copyright (C) 2015  libbluray
+ *
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation; either
+ * version 2.1 of the License, or (at your option) any later version.
+ *
+ * This library is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this library. If not, see
+ * <http://www.gnu.org/licenses/>.
+ */

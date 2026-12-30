@@ -7,5 +7,5 @@ that folder and keep it when replacing the program files. Removing the
 marker selects the regular Windows user profile. No playback history
 is currently recorded. Exports go to the location you choose.
 
-If startup fails, check write access and extract a fresh copy. Keep the
-supplied libmpv-2.dll unchanged. See NOTICE.txt before sharing.
+If startup fails, check write access and extract a fresh copy. See
+LIBRARY-REPLACEMENT.md for local library changes. See NOTICE.txt before sharing.

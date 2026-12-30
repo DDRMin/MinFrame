@@ -3,7 +3,8 @@ import argparse
 import json
 import re
 import subprocess
-from package_windows import ASSETS, TARGET, VERSION, NAME, digest
+import tomllib
+from package_windows import ROOT, TARGET, VERSION, NAME, digest
 
 ID = "DDRMin.MinFrame"
 REPO = "https://github.com/DDRMin/MinFrame"
@@ -32,6 +33,7 @@ PublisherSupportUrl: {REPO}/issues
 PackageName: MinFrame
 PackageUrl: {REPO}
 License: {json.dumps(license_name)}
+LicenseUrl: {REPO}/blob/v{version}/LICENSE
 ShortDescription: Native video and audio player for Windows 11 x64.""")
     write("installer", ".installer", f"""InstallerType: exe
 Scope: user
@@ -60,10 +62,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not args.preview and "-" in VERSION:
         raise SystemExit("Stable versions only")
-    license_name = "Local evaluation only - redistribution pending"
+    license_name = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["license"]
     if not args.preview:
-        license_name = (ASSETS / "approved-license.txt").read_text(encoding="utf8").strip()
-        if not license_name:
-            raise ValueError("Missing reviewed license")
+        from release_guard import approve
+        approve()
     print(generate(VERSION, TARGET / "dist" / f"{NAME}-setup.exe",
                    TARGET / ("winget-preview" if args.preview else "winget"), license_name))

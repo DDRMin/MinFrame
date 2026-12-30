@@ -17,7 +17,7 @@ $version = (Get-Content -LiteralPath "$folder\inventory.json" -Raw | ConvertFrom
 if ($version -cnotmatch '^\d+\.\d+\.\d+(-[a-z]+(\.\d+)?)?$') { throw 'Invalid version' }
 $name = "MinFrame-$version-windows-x64"
 $sums = Get-Content -LiteralPath "$folder\SHA256SUMS.txt"
-foreach ($file in "$name-setup.exe","$name-portable.zip",'inventory.json') {
+foreach ($file in "$name-setup.exe","$name-portable.zip","$name-source.zip",'inventory.json') {
     $digest = (Get-FileHash -LiteralPath "$folder\$file").Hash.ToLowerInvariant()
     if ($sums -cnotcontains "$digest  $file") { throw "Checksum failure for $file" }
 }

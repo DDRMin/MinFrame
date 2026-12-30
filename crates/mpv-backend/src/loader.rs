@@ -1,4 +1,4 @@
-//! Only the pinned, self-contained libmpv may enter this process.
+//! Load the official libmpv or an explicitly approved local build (ADR 007).
 use sha2::{Digest, Sha256};
 use std::{
     fs::{File, OpenOptions},
@@ -9,9 +9,9 @@ use std::{
 use windows::{
     Win32::{
         Foundation::{FreeLibrary, HMODULE},
-        System::LibraryLoader::*,
+        System::{LibraryLoader::*, Registry::*},
     },
-    core::{PCSTR, PCWSTR},
+    core::{HSTRING, PCSTR, PCWSTR, w},
 };
 
 const HASH: &str = "e09a64bea72838a051e621794e38b049434094981396a6b305a8b745634f2c33";
@@ -49,6 +49,33 @@ fn check_pe(file: &mut (impl Read + Seek)) -> Result<(), String> {
     Ok(())
 }
 
+fn user_approved(path: &Path, hash: &str) -> bool {
+    let Ok(canonical) = path.canonicalize() else {
+        return false;
+    };
+    let expected: Vec<_> = canonical.as_os_str().encode_wide().chain([0]).collect();
+    let mut value = vec![0u16; expected.len()];
+    let mut bytes = std::mem::size_of_val(value.as_slice()) as u32;
+    // SAFETY: size is in bytes, value is writable for the whole call. Both
+    // strings are terminated. Read only the value named by the measured hash.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\DDRMin\MinFrame\UserLibraries"),
+            &HSTRING::from(hash),
+            RRF_RT_REG_SZ,
+            None,
+            Some(value.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    };
+    status.is_ok() && value == expected
+}
+
+fn trusted(path: &Path, hash: &str, approval: impl FnOnce(&Path, &str) -> bool) -> bool {
+    hash == HASH || approval(path, hash)
+}
+
 fn verified_file(path: &Path) -> Result<File, String> {
     // FILE_SHARE_READ only. Keep writers and deleters out through FreeLibrary.
     let mut file = OpenOptions::new()
@@ -60,9 +87,9 @@ fn verified_file(path: &Path) -> Result<File, String> {
     file.rewind().map_err(|e| e.to_string())?;
     let mut hash = Sha256::new();
     std::io::copy(&mut file, &mut hash).map_err(|e| e.to_string())?;
-    if format!("{:x}", hash.finalize()) != HASH {
+    if !trusted(path, &format!("{:x}", hash.finalize()), user_approved) {
         return Err(
-            "libmpv SHA-256 mismatch. Use the reviewed x64 build in docs/DEPENDENCIES.md".into(),
+            "libmpv SHA-256 mismatch. Restore the official DLL or see scripts/user_libmpv.py for local builds".into(),
         );
     }
     Ok(file)
@@ -146,6 +173,18 @@ mod tests {
         for len in 0..90 {
             assert!(check_pe(&mut Cursor::new(&valid[..len])).is_err())
         }
+    }
+    #[test]
+    fn approval_is_bound_to_path_and_digest() {
+        let path = Path::new(r"C:\Player\libmpv-2.dll");
+        let hash = "a".repeat(64);
+        let approve = |p: &Path, h: &str| p == path && h == hash;
+        assert!(trusted(path, HASH, |_, _| panic!(
+            "official pin queried registry"
+        )));
+        assert!(trusted(path, &hash, approve));
+        assert!(!trusted(path, &"b".repeat(64), approve));
+        assert!(!trusted(Path::new("other"), &hash, approve));
     }
     #[test]
     fn discovery_and_integrity() {
