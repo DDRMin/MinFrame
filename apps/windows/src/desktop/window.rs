@@ -402,6 +402,7 @@ unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> 
                 }
                 return default;
             }
+            crate::handoff::PROBE => return LRESULT(crate::handoff::READY as isize),
             WM_CLOSE | WM_DESTROY => PostQuitMessage(0),
             // A change of SDR white in Settings need not broadcast WM_SETTINGCHANGE.
             // Recheck when returning to the player without polling the display.

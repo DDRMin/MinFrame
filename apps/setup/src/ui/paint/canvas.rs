@@ -261,7 +261,7 @@ impl Canvas {
         }
         Ok(())
     }
-    pub fn sky(&self, width: f32, rgb: u32) -> Result<()> {
+    pub fn sky(&self, width: f32, rgb: u32, left: f32, top: f32) -> Result<()> {
         let stops = [
             D2D1_GRADIENT_STOP {
                 position: 0.,
@@ -277,7 +277,8 @@ impl Canvas {
             radiusY: 146.,
             ..Default::default()
         };
-        gradient.center.X = width - 34.;
+        gradient.center.X = width - 34. - left;
+        gradient.center.Y = -top;
         // SAFETY: the gradient lives in the render target's resource domain.
         unsafe {
             let colors = self.target.CreateGradientStopCollection(
@@ -289,7 +290,7 @@ impl Canvas {
                 .target
                 .CreateRadialGradientBrush(&gradient, None, &colors)?;
             self.target
-                .FillRectangle(&area(0., 0., width, 144.), &brush);
+                .FillRectangle(&area(-left, -top, width, 144.), &brush);
         }
         Ok(())
     }

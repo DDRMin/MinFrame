@@ -34,6 +34,7 @@ pub(super) struct Options {
     pub idle: bool,
     pub memory: bool,
     pub recover: bool,
+    pub resume: Option<(f64, bool)>,
 }
 
 // Field order matters. Detach the visual and release COM references before
@@ -93,6 +94,47 @@ struct Transport {
     reset: bool,
 }
 
+fn save_for_update(token: u128, media: Option<&Media>, player: &mut Player) -> Result<()> {
+    use crate::handoff;
+    use windows::Win32::System::Memory::*;
+    let paused = player.paused();
+    if media.is_some() {
+        player.send(Command::Pause(true))?;
+    }
+    let save = || -> Result<()> {
+        let data = if let Some(file) = media {
+            let seconds = player
+                .position()
+                .filter(|t| t.is_finite() && *t >= 0.)
+                .ok_or("no playback position")?;
+            let state = if paused { "paused" } else { "playing" };
+            format!("{state}:{seconds}\n{}", file.path())
+        } else {
+            "idle".to_owned()
+        };
+        let mut bytes = vec![0u8; handoff::SIZE];
+        if data.len() >= bytes.len() {
+            return Err("path too long".into());
+        }
+        bytes[..data.len()].copy_from_slice(data.as_bytes());
+        let buffer = bytes.as_mut_slice().try_into()?;
+        // SAFETY: open only a session-local object with a fixed prefix and a
+        // numeric nonce. The handle is closed after the synchronous transfer.
+        unsafe {
+            let handle = OpenFileMappingW(FILE_MAP_WRITE.0, false, &handoff::name(token))?;
+            let result = handoff::transfer(handle, buffer, true);
+            CloseHandle(handle)?;
+            result?;
+        }
+        Ok(())
+    };
+    let result = save();
+    if result.is_err() && media.is_some() && !paused {
+        player.send(Command::Pause(false))?;
+    }
+    result
+}
+
 pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -> Result<()> {
     let start = Instant::now();
     let profile = Profiler(options.memory.then_some(start));
@@ -124,7 +166,11 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
         );
     }
     let mut fullscreen = None;
+    if options.resume.is_some() {
+        session.player.send(Command::Pause(true))?;
+    }
     let mut transport = Transport {
+        restore: options.resume.take(),
         speed: 100,
         volume: 100,
         ..Default::default()
@@ -189,6 +235,16 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
+                continue;
+            }
+            if msg.message == crate::handoff::SAVE_AND_QUIT {
+                let token =
+                    u128::from(msg.wParam.0 as u64) | (u128::from(msg.lParam.0 as u64) << 64);
+                let media = active.then(|| &files[index]);
+                if save_for_update(token, media, player).is_ok() {
+                    return Ok(());
+                }
+                // Leave playback running if the handoff could not be saved.
                 continue;
             }
             let mut dirty = false;
@@ -489,7 +545,7 @@ pub(super) fn run(files: Vec<Media>, settings: Settings, mut options: Options) -
                     return Err("presentation failed again after session recovery".into());
                 }
                 transport.reset = true;
-                transport.restore = Some((
+                transport.restore.get_or_insert((
                     session.player.position().unwrap_or(0.),
                     transport.state == State::Paused,
                 ));

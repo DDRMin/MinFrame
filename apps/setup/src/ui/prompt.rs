@@ -50,6 +50,20 @@ pub(super) fn version(owner: Option<HWND>, action: Action, old: &str) -> Result<
 
 pub(super) fn files(owner: HWND, question: Question) -> Result<bool> {
     let content = match question {
+        Question::ResumePlayer => Content {
+            title: "Save and close MinFrame?",
+            subtitle: "Setup will save your playback position.".into(),
+            detail: "Your media will reopen at the same spot after setup.",
+            primary: "Save and close",
+            secondary: Some("Cancel"),
+        },
+        Question::LegacyPlayer => Content {
+            title: "Close MinFrame?",
+            subtitle: "This player can't save its place for setup.".into(),
+            detail: "Note the playback time before continuing, or cancel setup.",
+            primary: "Close and continue",
+            secondary: Some("Cancel"),
+        },
         Question::ClosePlayer => Content {
             title: "MinFrame is running",
             subtitle: "Closing MinFrame will stop playback.".into(),

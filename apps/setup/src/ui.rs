@@ -29,6 +29,12 @@ const LICENSE: i32 = 13;
 const START: i32 = 14;
 const CANCEL: i32 = 15;
 const LAUNCH: i32 = 16;
+const MENU: i32 = 20;
+const CURRENT: i32 = 21;
+const EVERYONE: i32 = 22;
+const FIXED: isize = 4096;
+const MACHINE: isize = 8192;
+const RESUMED: isize = 16384;
 const DARK: isize = 256;
 const OPEN: isize = 512;
 const WIDTH: i32 = 496;
@@ -125,9 +131,9 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
     let advanced = active && !REMOVE && state & OPEN != 0;
     let done = progress == 100;
     let height = if advanced {
-        414
+        458
     } else if active && !REMOVE {
-        314
+        358
     } else if active || done {
         194
     } else {
@@ -139,11 +145,14 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
         let font = paint::font(s(14), 400);
         let details = active && !REMOVE;
         for (id, x, y, w, b, visible) in [
-            (PATH, 40, 150, 416, 23, details),
-            (ADVANCED, 22, 190, 144, 32, details),
-            (17, 30, 227, 432, 28, advanced),
-            (18, 30, 258, 432, 28, advanced),
-            (19, 30, 289, 432, 28, advanced),
+            (CURRENT, 28, 99, 154, 30, details && state & FIXED == 0),
+            (EVERYONE, 196, 99, 272, 30, details && state & FIXED == 0),
+            (PATH, 40, 192, 416, 23, details),
+            (MENU, 28, 232, 268, 32, details),
+            (ADVANCED, 320, 232, 144, 32, details),
+            (17, 30, 269, 432, 28, advanced),
+            (18, 30, 300, 432, 28, advanced),
+            (19, 30, 331, 432, 28, advanced),
             (LICENSE, 20, height - 56, 84, 36, active),
             (
                 CANCEL,
@@ -154,7 +163,14 @@ fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
                 !done && progress < 90,
             ),
             (START, 350, height - 56, 118, 36, active || done),
-            (LAUNCH, 28, height - 53, 236, 30, done && !REMOVE),
+            (
+                LAUNCH,
+                28,
+                height - 53,
+                236,
+                30,
+                done && !REMOVE && state & RESUMED == 0,
+            ),
         ] {
             let c = child(h, id);
             SendMessageW(
@@ -314,8 +330,15 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
             Action::Update => "Update",
             _ => return Err(invalid("Unsupported setup action.")),
         };
+        let mut user_path = p.path.clone();
+        if p.machine && p.previous.is_none() {
+            user_path = platform::local()?.join("Programs").join("MinFrame");
+        }
         for (id, text) in [
+            (CURRENT, "Just me"),
+            (EVERYONE, "All users (requires administrator)"),
             (PATH, p.path.to_string_lossy().as_ref()),
+            (MENU, "Create a Start menu shortcut"),
             (ADVANCED, "More options"),
             (17, "Create a desktop shortcut"),
             (18, "Show MinFrame in Open with"),
@@ -328,6 +351,8 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
             let edit = id == PATH;
             let style = if edit {
                 ES_AUTOHSCROLL
+            } else if matches!(id, CURRENT | EVERYONE) {
+                BS_AUTORADIOBUTTON
             } else if id >= LAUNCH {
                 BS_AUTOCHECKBOX
             } else {
@@ -337,7 +362,14 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                 Default::default(),
                 if edit { w!("EDIT") } else { w!("BUTTON") },
                 &HSTRING::from(text),
-                WS_CHILD | WS_TABSTOP | WINDOW_STYLE(style as u32),
+                WS_CHILD
+                    | WS_TABSTOP
+                    | WINDOW_STYLE(style as u32)
+                    | if id == CURRENT || edit {
+                        WS_GROUP
+                    } else {
+                        WINDOW_STYLE(0)
+                    },
                 0,
                 0,
                 1,
@@ -357,15 +389,24 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                 SendMessageW(
                     c,
                     EM_SETREADONLY,
-                    Some(WPARAM(p.previous.is_some() as usize)),
+                    Some(WPARAM((p.previous.is_some() || p.machine) as usize)),
                     None,
                 );
             }
-            if id == LAUNCH || id >= 17 && p.options.as_bytes()[(id - 17) as usize] == b'1' {
+            if id == LAUNCH
+                || id == if p.machine { EVERYONE } else { CURRENT }
+                || (17..=MENU).contains(&id) && p.options.as_bytes()[(id - 17) as usize] == b'1'
+            {
                 SendMessageW(c, BM_SETCHECK, Some(WPARAM(1)), None);
             }
         }
         let mut state = paint::theme(h);
+        if p.previous.is_some() {
+            state |= FIXED;
+        }
+        if p.machine {
+            state |= MACHINE;
+        }
         let mut motion = paint::motion(state);
         let mut shown = 0isize;
         let mut font = layout(h, state, true)?;
@@ -442,15 +483,18 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                     icons = paint::Icons::load(h)?;
                 }
                 END => {
-                    let Some(job): Option<std::thread::JoinHandle<Result<()>>> = worker.take()
+                    let Some(job): Option<std::thread::JoinHandle<Result<bool>>> = worker.take()
                     else {
                         continue;
                     };
                     let result = job
                         .join()
                         .map_err(|_| invalid("Installation interrupted."))?;
-                    if p.progress || result.is_err() {
-                        break result;
+                    if p.progress || result.is_err() || (REMOVE && p.machine) {
+                        break result.map(|_| ());
+                    }
+                    if result? {
+                        state |= RESUMED;
                     }
                     let _ = KillTimer(Some(h), 1);
                     state = (state & !255) | 100;
@@ -485,12 +529,34 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                         }
                         START if worker.is_some() => continue,
                         START if state & 255 == 100 => {
-                            if !REMOVE && checked(LAUNCH) {
+                            if !REMOVE && state & RESUMED == 0 && checked(LAUNCH) {
                                 process::Command::new(p.path.join("minframe.exe"))
                                     .current_dir(&p.path)
                                     .spawn()?;
                             }
                             break Ok(());
+                        }
+                        CURRENT | EVERYONE
+                            if p.previous.is_none() && worker.is_none() && state & 255 == 0 =>
+                        {
+                            if !p.machine {
+                                user_path = label(child(h, PATH)).into();
+                            }
+                            p.machine = checked(EVERYONE);
+                            p.path = if p.machine {
+                                state |= MACHINE;
+                                platform::program_files()?.join("MinFrame")
+                            } else {
+                                state &= !MACHINE;
+                                user_path.clone()
+                            };
+                            SetWindowTextW(child(h, PATH), &HSTRING::from(p.path.as_os_str()))?;
+                            SendMessageW(
+                                child(h, PATH),
+                                EM_SETREADONLY,
+                                Some(WPARAM(p.machine as usize)),
+                                None,
+                            );
                         }
                         ADVANCED => state ^= OPEN,
                         LICENSE => {
@@ -505,13 +571,20 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                             continue;
                         }
                         START => {
-                            if !p.silent && !prompt::version(Some(h), action, &p.version)? {
-                                continue;
-                            }
                             p.path = label(child(h, PATH)).into();
-                            p.options = (17..=19)
+                            p.options = (17..=MENU)
                                 .map(|id| if checked(id) { '1' } else { '0' })
                                 .collect();
+                            let approved = match platform::approve(&p, &|q| prompt::files(h, q)) {
+                                Ok(players) => players,
+                                Err(error) => break Err(error),
+                            };
+                            if !p.silent
+                                && approved.is_empty()
+                                && !prompt::version(Some(h), action, &p.version)?
+                            {
+                                continue;
+                            }
                             let plan = p.clone();
                             let stop = cancel.clone();
                             let requests = requests.clone();
@@ -542,8 +615,9 @@ pub fn show(mut p: Plan, mut log: fs::File, action: Action) -> Result<()> {
                                     )?;
                                     decision.recv().map_err(|_| cancelled())?
                                 };
-                                let result = transaction::apply(
+                                let result = transaction::execute(
                                     &plan,
+                                    approved,
                                     &mut output,
                                     &|n, _| post(UPDATE, n as usize),
                                     &stop,

@@ -56,6 +56,11 @@ def shell_folder(csidl):
 
 
 def clean():
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, KEY):
+            raise RuntimeError("Existing all-users installation")
+    except FileNotFoundError:
+        pass
     for folder in (2, 16):
         require(not (shell_folder(folder) / "MinFrame.lnk").exists(), "Existing MinFrame link")
     for key, field in [(KEY, "InstallLocation"), (PROG, ""), (SHELL, ""),
@@ -232,12 +237,12 @@ def prompt(proc, title, action, screenshot=None):
     return dialog
 
 
-def begin_change(proc, action):
+def begin_change(proc, action, running=False):
     h = window(proc)
     time.sleep(.25)
     require(caption(ui.GetDlgItem(h, 14)) == action, "Incorrect maintenance action")
     click(h, 14)
-    if action != "Uninstall":
+    if action != "Uninstall" and not running:
         dialog = prompt(proc, f"{action} MinFrame?", action, action.lower())
         require(not ui.IsWindowEnabled(h), "Prompt is not modal")
         click(dialog, 14)
@@ -270,8 +275,10 @@ def desktop_update(folder):
         installed = window(player, "MinFrame.Window")
         try:
             with maintenance() as proc:
-                h = begin_change(proc, "Update")
-                dialog = prompt(proc, "MinFrame is running", "Close and continue")
+                h = begin_change(proc, "Update", running=True)
+                dialog = window(proc, "MinFrame.Setup.Prompt")
+                require(caption(dialog) in ("Close MinFrame?", "Save and close MinFrame?"),
+                        "Missing preflight confirmation")
                 require(player.poll() is None, "Update closed the player before confirmation")
                 click(dialog, 14)
                 finish_change(proc, h)
@@ -279,7 +286,7 @@ def desktop_update(folder):
         finally:
             if player.poll() is None:
                 ui.PostMessageW(installed, 0x10, 0, 0)
-    require(value(KEY, "Options") == "111", "Update changed integration choices")
+    require(value(KEY, "Options") == "1111", "Update changed integration choices")
 
 
 def desktop_conflicts(folder):
@@ -311,16 +318,20 @@ def desktop_conflicts(folder):
 def desktop_running(folder, player, other):
     for exe, action in [(folder / "Uninstall.exe", "Uninstall"), (SETUP, "Repair")]:
         with maintenance(exe) as proc:
-            begin_change(proc, action)
-            dialog = prompt(proc, "MinFrame is running", "Close and continue", "running")
+            begin_change(proc, action, running=True)
+            if action == "Uninstall":
+                dialog = prompt(proc, "MinFrame is running", "Close and continue", "running")
+            else:
+                dialog = prompt(proc, "Save and close MinFrame?", "Save and close", "resume")
+            require(not Path(str(folder) + ".MinFrame-new").exists(), "Staged before consent")
             click(dialog, 15)
             require(proc.wait(timeout=30) == 1602, "Close refusal must cancel without an error")
         require(player.poll() is None and other.poll() is None, "Decline interrupted playback")
         require(folder.exists() and not Path(str(folder) + ".MinFrame-new").exists(),
                 "Unexpected changes after declining close")
     with maintenance() as proc:
-        h = begin_change(proc, "Repair")
-        click(prompt(proc, "MinFrame is running", "Close and continue"), 14)
+        h = begin_change(proc, "Repair", running=True)
+        click(prompt(proc, "Save and close MinFrame?", "Save and close"), 14)
         finish_change(proc, h)
     require(player.wait(timeout=3) == 0 and other.poll() is None, "Wrong player closed")
 
@@ -470,8 +481,11 @@ def main():
         if args.desktop:
             require((work / "profile/MinFrame/Presets/keep.toml").read_text() == "# user preference",
                     "Preferences removed")
-        run(SETUP, "/S", f"/D={folder}")
+        run(SETUP, "/S", "/NOSTARTMENU", f"/D={folder}")
         try:
+            require(not (shell_folder(2) / "MinFrame.lnk").exists(), "Unexpected Start shortcut")
+            run(SETUP, "/S")
+            require(not (shell_folder(2) / "MinFrame.lnk").exists(), "Repair changed Start choice")
             require(not (shell_folder(16) / "MinFrame.lnk").exists(), "Unexpected desktop shortcut")
             require(value(SHELL) is None and value(PROG) is None, "Unexpected media registrations")
         finally:

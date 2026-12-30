@@ -205,7 +205,7 @@ pub(super) fn button(h: HWND, d: &DRAWITEMSTRUCT) {
             )?;
         }
         if focus {
-            a.stroke(area(0.8, 0.8, w - 1.6, b - 1.6), 7.5, c.ink, 1.2);
+            a.stroke(area(0.8, 0.8, w - 1.6, b - 1.6), 7.5, c.ink, 0.65);
         }
         Ok(())
     });
@@ -286,26 +286,49 @@ unsafe extern "system" fn check_proc(
                 let checked = SendMessageW(h, BM_GETCHECK, None, None).0 == 1;
                 let focus =
                     GetFocus() == h && SendMessageW(h, WM_QUERYUISTATE, None, None).0 & 1 == 0;
-                let launch = GetDlgCtrlID(h) == LAUNCH;
+                let id = GetDlgCtrlID(h);
+                let launch = id == LAUNCH;
+                let radio = matches!(id, CURRENT | EVERYONE);
+                // Child DCs have a local origin. Sample the same parent-space
+                // gradient as the header so the option row has no opaque seam.
+                let mut origin = POINT::default();
+                let mut client = RECT::default();
+                let dpi = GetDpiForWindow(parent) as f32 / 96.;
+                if radio {
+                    MapWindowPoints(Some(h), Some(parent), std::slice::from_mut(&mut origin));
+                    let _ = GetClientRect(parent, &mut client);
+                }
+                let glow = radio && GetWindowLongPtrW(parent, GWLP_USERDATA) & CONTRAST == 0;
                 draw(parent, dc, rect, |a, c, width, height| {
                     a.clear(if launch { c.footer } else { c.base });
+                    if glow {
+                        a.sky(
+                            client.right as f32 / dpi,
+                            c.glow,
+                            origin.x as f32 / dpi,
+                            origin.y as f32 / dpi,
+                        )?;
+                    }
                     let cy = height / 2.;
                     let square = area(3., cy - 8., 16., 16.);
-                    if checked {
+                    if radio {
+                        a.stroke(square, 8., if checked { c.accent } else { c.muted }, 1.5);
+                        if checked {
+                            a.panel(area(7., cy - 4., 8., 8.), 4., c.accent);
+                        }
+                    } else if checked {
                         a.panel(square, 4., c.accent);
                         a.check(11., cy, c.on);
                     } else {
                         a.stroke(square, 4., c.muted, 1.1);
                     }
-                    if focus {
-                        a.stroke(area(0.5, cy - 10.5, 21., 21.), 5., c.ink, 1.);
-                    }
+
                     a.text(
                         &name,
                         area(28., 0., width - 28., height),
                         13.5,
-                        c.ink,
-                        false,
+                        if focus { c.link } else { c.ink },
+                        focus,
                         false,
                     )
                 });
@@ -335,10 +358,7 @@ fn heading(progress: i32, action: &str) -> (String, String) {
                 "Your settings and presets have been kept.".into(),
             )
         } else {
-            (
-                "MinFrame is ready".into(),
-                "You can open it from the Start menu.".into(),
-            )
+            ("MinFrame is ready".into(), "Installation complete.".into())
         }
     } else if progress > 0 {
         let title = match action {
@@ -348,10 +368,11 @@ fn heading(progress: i32, action: &str) -> (String, String) {
             _ => "Installing MinFrame",
         };
         let status = match progress {
-            1..=5 => "Checking the installation folder",
+            1 => "Preparing setup",
+            2..=5 => "Checking the installation folder",
             6..=15 => "Unpacking the player and media library",
             16..=65 => "Verifying the extracted files",
-            66..=80 => "Checking for running players",
+            66..=80 => "Checking access to the app files",
             _ if REMOVE => "Removing files and shortcuts",
             _ => "Updating shortcuts and settings",
         };
@@ -375,7 +396,12 @@ pub(super) fn window(h: HWND) {
     unsafe {
         let state = GetWindowLongPtrW(h, GWLP_USERDATA);
         let progress = (state & 255) as i32;
-        let (title, subtitle) = heading(progress, &label(child(h, START)));
+        let (title, mut subtitle) = heading(progress, &label(child(h, START)));
+        if state & RESUMED != 0 {
+            subtitle = "Reopening your media at the saved position.".into();
+        } else if state & MACHINE != 0 && (90..100).contains(&progress) {
+            subtitle = "Applying changes for all users".into();
+        }
         let mut ps = PAINTSTRUCT::default();
         let dc = BeginPaint(h, &mut ps);
         let mut rect = RECT::default();
@@ -385,7 +411,7 @@ pub(super) fn window(h: HWND) {
             let footer = b - FOOTER as f32;
             a.clear(c.base);
             if state & CONTRAST == 0 {
-                a.sky(w, c.glow)?;
+                a.sky(w, c.glow, 0., 0.)?;
                 if a.prompt.is_none() {
                     a.wave(w - 70., 55., c.link);
                 }
@@ -435,23 +461,29 @@ pub(super) fn window(h: HWND) {
                 false,
             )?;
             if progress == 0 && !REMOVE {
+                if state & FIXED != 0 {
+                    a.text(
+                        if state & MACHINE != 0 {
+                            "Installed for all users"
+                        } else {
+                            "Installed for this account"
+                        },
+                        area(28., 99., w - 56., 30.),
+                        14.,
+                        c.link,
+                        true,
+                        false,
+                    )?;
+                }
                 a.text(
                     "Installation folder",
-                    area(28., 106., 230., 24.),
+                    area(28., 148., 230., 24.),
                     13.,
                     c.ink,
                     true,
                     false,
                 )?;
-                a.text(
-                    "Only for this account",
-                    area(339., 106., 138., 24.),
-                    12.,
-                    c.muted,
-                    false,
-                    false,
-                )?;
-                let input = area(28., 140., w - 56., 40.);
+                let input = area(28., 182., w - 56., 40.);
                 a.panel(input, 7., c.field);
                 a.stroke(
                     input,
@@ -459,14 +491,6 @@ pub(super) fn window(h: HWND) {
                     if entry { c.accent } else { c.edge },
                     if entry { 1.5 } else { 1. },
                 );
-                a.text(
-                    "Start menu shortcut included",
-                    area(292., 190., 188., 32.),
-                    12.,
-                    c.muted,
-                    false,
-                    false,
-                )?;
             } else if (1..100).contains(&progress) {
                 let bar = area(28., 143., w - 56., 5.);
                 a.panel(bar, 2.5, c.field);

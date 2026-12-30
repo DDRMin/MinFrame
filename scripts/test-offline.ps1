@@ -8,7 +8,7 @@ if (![Environment]::Is64BitProcess -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') 
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DDRMin.MinFrame'
 $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'MinFrame.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'MinFrame.lnk'
-foreach ($existing in $key,$start,$desktop) {
+foreach ($existing in $key,($key.Replace('HKCU:', 'HKLM:')),$start,$desktop) {
     if (Test-Path -LiteralPath $existing) { throw 'Use a clean VM profile' }
 }
 $folder = (Resolve-Path -LiteralPath $Distribution).Path

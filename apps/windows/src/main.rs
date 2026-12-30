@@ -2,6 +2,8 @@
 #![windows_subsystem = "windows"]
 
 mod desktop;
+#[path = "../../handoff.rs"]
+mod handoff;
 mod storage;
 use player_core::Config;
 use std::{env, process::ExitCode};
@@ -61,6 +63,13 @@ fn run() -> Result<(), String> {
                 .and_then(|s| s.into_string().ok())
                 .ok_or("missing profile")?
                 .parse()?;
+        } else if arg == "--resume-update" {
+            options.resume = Some(
+                args.next()
+                    .and_then(|s| s.into_string().ok())
+                    .and_then(|s| handoff::position(&s))
+                    .ok_or("invalid resume position")?,
+            );
         } else if arg == "--smoke" {
             options.smoke = true;
         } else if arg == "--diagnostics" {
@@ -79,6 +88,9 @@ fn run() -> Result<(), String> {
     }
     if files.is_empty() && (options.smoke || options.recover || options.idle) {
         return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
+    }
+    if options.resume.is_some() && files.len() != 1 {
+        return Err("resuming requires exactly one local file".into());
     }
     storage::initialize()?;
     desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())

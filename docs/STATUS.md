@@ -1,4 +1,10 @@
-# MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
+# MinFrame 0.1.1-dev · Phases 4 and 5
+
+## Scope, setup controls and media resume
+
+Fresh installs offer Just me or All users. The Start shortcut defaults on. The new [maintenance design](decisions/008-maintenance.md) supersedes the timing and scope described below. Scope controls use the parent gradient, keyboard focus emphasizes the label and button outlines use a thinner stroke. A running installed player gets the close question before staging. Resume-capable builds exchange the file, position and paused state through a temporary mapping. Older builds require a manual restart.
+
+The local build ran 65 Rust tests including an in-memory handoff round trip. One desktop test was ignored. The 11 Python unit tests and notice audit passed. Install, repair, playback, UAC, multi-account behavior and visual inspection of these changes are reserved for the owner's manual test. The native redistribution block still applies. Use the 0.1.1-dev installer first, then run the 0.1.2-dev test build while playing a local file. Repeat with the player paused and with the Start shortcut disabled. Test each scope on a clean install.
 
 ## Installer maintenance prompts · 2026-12-30
 

@@ -230,11 +230,15 @@ impl Frontend {
         let duration = u.details.duration;
         match op {
             Op::About => {
-                // SAFETY: static strings and the owner HWND outlive this modal dialog.
+                // SAFETY: both strings and the owner HWND live through the modal call.
                 unsafe {
                     MessageBoxW(
                         Some(w.hwnd),
-                        windows::core::w!("MinFrame by DDRMin\n0.1.0-dev · Windows x64"),
+                        &windows::core::HSTRING::from(concat!(
+                            "MinFrame by DDRMin\n",
+                            env!("CARGO_PKG_VERSION"),
+                            " · Windows x64"
+                        )),
                         windows::core::w!("About MinFrame"),
                         MB_OK | MB_ICONINFORMATION,
                     );

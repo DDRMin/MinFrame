@@ -2,7 +2,7 @@
 
 **Maximum quality. Minimal overhead.**
 
-Native Windows 11 x64 media player by DDRMin · 0.1.0-dev
+Native Windows 11 x64 media player by DDRMin · 0.1.1-dev
 
 This development build plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback.
 
@@ -12,7 +12,7 @@ MinFrame is free software. You may use, modify and redistribute the original app
 
 **Keep the current SDK, installer and portable binaries local.** The [native audit](docs/NATIVE-AUDIT.md) has open source and linkage questions. You can build the application without the SDK. See [using a locally modified engine](docs/LIBRARY-REPLACEMENT.md) for compatible DLLs.
 
-For the offline per-user installer, portable ZIP, checksums, WinGet manifests and release workflows see the [Windows release guide](docs/RELEASE.md).
+For the offline installer for one or all users, portable ZIP, checksums, WinGet manifests and release workflows see the [Windows release guide](docs/RELEASE.md).
 
 ## Run from this workspace
 

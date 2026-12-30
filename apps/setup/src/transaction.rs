@@ -38,7 +38,7 @@ fn direct(path: &Path) -> Result<()> {
     }
     Ok(())
 }
-fn owned(path: &Path) -> Result<()> {
+pub(super) fn owned(path: &Path) -> Result<()> {
     direct(path)?;
     let marker = path.join("MinFrame.install");
     direct(&marker)?;
@@ -83,16 +83,26 @@ fn locked(path: &Path) -> io::Result<File> {
 struct Engine {
     dir: PathBuf,
     guard: Option<File>,
+    machine: bool,
 }
 impl Engine {
-    fn open() -> Result<Self> {
-        let dir = env::temp_dir().join(format!(
+    fn open(machine: bool) -> Result<Self> {
+        let root = if machine {
+            platform::program_files()?
+        } else {
+            env::temp_dir()
+        };
+        let dir = root.join(format!(
             "MinFrame-{}-{}",
             process::id(),
             windows::core::GUID::new()?.to_u128()
         ));
         fs::create_dir(&dir)?;
-        let mut this = Self { dir, guard: None };
+        let mut this = Self {
+            dir,
+            guard: None,
+            machine,
+        };
         let path = this.dir.join("engine.exe");
         File::create_new(&path)?.write_all(ENGINE)?;
         let mut file = locked(&path)?;
@@ -110,6 +120,7 @@ impl Engine {
         use std::os::windows::process::CommandExt;
         command
             .current_dir(&self.dir)
+            .env("MF_MACHINE", if self.machine { "1" } else { "0" })
             .env("MF_OPERATION", op)
             .env("MF_OPTIONS", options)
             .env("MF_OLD", old)
@@ -135,20 +146,36 @@ impl Engine {
 impl Drop for Engine {
     fn drop(&mut self) {
         self.guard.take();
-        let _ = fs::remove_file(self.dir.join("engine.exe"));
-        let _ = fs::remove_dir(&self.dir);
+        let image = self.dir.join("engine.exe");
+        if fs::remove_file(&image).is_err() && self.machine && image.exists() {
+            // The asynchronous uninstaller cleanup may still be executing.
+            // Defer only its private protected helper and empty directory.
+            use windows::Win32::Storage::FileSystem::{MOVEFILE_DELAY_UNTIL_REBOOT, MoveFileExW};
+            for path in [&image, &self.dir] {
+                // SAFETY: paths are owned by this engine under Program Files.
+                // A null destination requests deletion when the lock is gone.
+                unsafe {
+                    let _ = MoveFileExW(
+                        &HSTRING::from(path.as_os_str()),
+                        windows::core::PCWSTR::null(),
+                        MOVEFILE_DELAY_UNTIL_REBOOT,
+                    );
+                }
+            }
+        } else {
+            let _ = fs::remove_dir(&self.dir);
+        }
     }
 }
 
-// Start the bounded final delete only after the user has dismissed Finish.
-pub fn retire(path: &Path) -> Result<()> {
+// The machine worker returns immediately after starting bounded cleanup.
+pub fn retire(path: &Path, machine: bool) -> Result<()> {
     let previous = PathBuf::from(format!("{}.MinFrame-previous", path.display()));
     direct(&previous)?;
-    Engine::open()?.run("cleanup", &previous, "000", "000", VERSION)
+    Engine::open(machine)?.run("cleanup", &previous, "0000", "0000", VERSION)
 }
 
-fn check_players(p: &Plan, ask: &dyn Fn(Question) -> Result<bool>) -> Result<()> {
-    platform::stop(p, ask)?;
+fn check_files(p: &Plan) -> Result<()> {
     for name in ["minframe.exe", "libmpv-2.dll"] {
         let file = p.path.join(name);
         if file.try_exists()? {
@@ -163,9 +190,66 @@ fn check_players(p: &Plan, ask: &dyn Fn(Question) -> Result<bool>) -> Result<()>
     Ok(())
 }
 
+pub fn execute(
+    p: &Plan,
+    approved: platform::Approved,
+    log: &mut File,
+    report: &dyn Fn(u32, &'static str),
+    cancel: &AtomicBool,
+    ask: &dyn Fn(Question) -> Result<bool>,
+) -> Result<bool> {
+    let mut sessions = Vec::new();
+    let result = (|| {
+        if cancel.load(Ordering::Acquire) {
+            return Err(Failure(1602, "Cancelled".into()));
+        }
+        platform::stop(approved, &mut sessions)?;
+        if !p.machine {
+            return apply(p, log, report, cancel, ask);
+        }
+        report(5, "Checking installation folder");
+        if p.path != platform::program_files()?.join("MinFrame") {
+            return Err(invalid("All-users setup requires Program Files."));
+        }
+        if !REMOVE {
+            platform::check_shortcuts(p)?;
+        }
+        loop {
+            if cancel.load(Ordering::Acquire) {
+                return Err(Failure(1602, "Cancelled".into()));
+            }
+            report(90, "Installing for all users");
+            match machine::elevate(&p.options) {
+                Err(Failure(32, _)) if !p.silent => {
+                    if !ask(Question::RetryFiles)? {
+                        return Err(Failure(1602, "Cancelled".into()));
+                    }
+                }
+                other => break other,
+            }
+        }
+    })();
+    // Keep playback in the original account, including after UAC refusal or
+    // rollback. Never start a player from the privileged transaction worker.
+    let mut failed = false;
+    for session in &sessions {
+        if session.reopen(&p.path).is_err() {
+            failed = true;
+        }
+    }
+    result?;
+    if failed {
+        return Err(Failure(
+            1603,
+            "MinFrame was installed but couldn't reopen your media.".into(),
+        ));
+    }
+    Ok(!sessions.is_empty())
+}
+
 pub fn apply(
     p: &Plan,
-    log: &mut File,
+    log: &mut dyn Write,
     report: &dyn Fn(u32, &'static str),
     cancel: &AtomicBool,
     ask: &dyn Fn(Question) -> Result<bool>,
@@ -218,7 +302,7 @@ pub fn apply(
         Ok(())
     };
     step(5, "Checking installation folder")?;
-    let engine = Engine::open()?;
+    let engine = Engine::open(p.machine)?;
     if !REMOVE {
         fs::create_dir_all(
             path.parent()
@@ -230,7 +314,7 @@ pub fn apply(
         if !REMOVE {
             step(15, "Unpacking the player and media library")?;
             writeln!(log, "extract {}", next.display())?;
-            engine.run("extract", &next, "000", "000", VERSION)?;
+            engine.run("extract", &next, "0000", "0000", VERSION)?;
             step(65, "Verifying extracted files")?;
             owned(&next)?;
             for (name, expected) in HASHES {
@@ -243,10 +327,10 @@ pub fn apply(
         }
         if upgrade {
             // Keep the verified staging directory while the user releases a lock.
-            // Re-enumerate on every retry. Consent never carries over to new players.
+            // Never close a player that appeared after the initial consent.
             loop {
-                step(80, "Checking for running players")?;
-                match check_players(p, ask) {
+                step(80, "Checking access to app files")?;
+                match check_files(p) {
                     Err(Failure(32, _)) if !p.silent => {
                         if !ask(Question::RetryFiles)? {
                             return Err(Failure(1602, "File retry declined.".into()));
@@ -268,7 +352,7 @@ pub fn apply(
             return Err(e.into());
         }
         let result = if REMOVE {
-            engine.run("remove", path, "000", &p.old, VERSION)
+            engine.run("remove", path, "0000", &p.old, VERSION)
         } else {
             engine.run("register", path, &p.options, &p.old, VERSION)
         };
@@ -280,7 +364,7 @@ pub fn apply(
                 fs::rename(&previous, path)?;
                 engine.run("register", path, &p.old, &p.options, &p.version)?;
             } else {
-                let _ = engine.run("remove", path, "000", &p.options, VERSION);
+                let _ = engine.run("remove", path, "0000", &p.options, VERSION);
             }
             return Err(e);
         }
