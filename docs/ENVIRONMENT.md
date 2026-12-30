@@ -1,5 +1,9 @@
 # Local audit · 2026-12-27
 
+## Distribution tools · 2026-12-30
+
+The native x64 environment probe passed with Rust and Cargo 1.101.0, VS 18 Build Tools, Python 3.15.3 and the existing hardware. The workspace now links the static MSVC CRT. [Packaging](RELEASE.md) used the installed 7-Zip 26.06 x64 to extract pinned compiler files under target, without installing NSIS. WinGet 1.30.320 validated the development preview. The local actionlint 1.7.12 AMD64 ZIP matched SHA-256 `6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9`. It is optional. No machine installations or system settings changes were required.
+
 ## Native input qualification · 2026-12-29
 
 The installed 64-bit PotPlayer history identifies 261021. Its DLL reports 1.7.23172.0. Only shipped English menu labels, history and version metadata were read for comparison. No configuration was reset. Release tests used 2880×1800 at 120 Hz, 175% scale, 10 bpc and SDR. The Rust toolchain, dependency set and drivers are unchanged. See [input verification](BENCHMARKING.md#shortcut-verification).

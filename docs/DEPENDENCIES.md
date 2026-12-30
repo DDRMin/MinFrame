@@ -1,5 +1,15 @@
 # Dependencies and release gate
 
+## Packaging review · 2026-12-30
+
+[ADR 006](decisions/006-windows-packaging.md) and the [release guide](RELEASE.md) govern local packages. The original optimized player imported VCRUNTIME140.dll. After static CRT linkage, dumpbin listed only allowlisted Windows imports and API sets for the player, DLL, both Rust hosts and both NSIS workers. The only bundled non-system DLL is still libmpv-2.dll. This verifies the direct import closure of these specific files. Dynamic driver loads, any delay-loaded feature on a clean image, CRT redistribution terms and compiler ISA flags require separate review.
+
+The [NSIS fork](https://github.com/negrutiu/nsis/tree/65c631350b8de89aaf7cf66bacfb8d153da56005) is pinned at 3.13.7507.353. The AMD64 archive matched upstream SHA-256 `22da08f172a757c7e3bce05273250d535876487da2d96c4bb0767672a003fd75`. [Packaging](../scripts/package_windows.py) pins the compiler, its zlib library, AMD64 Unicode stub, uninstall resource and COPYING. Only the zlib stub is incorporated. No plugins, compiler binaries, 7-Zip, additional font files or external shaders are deployed. The supplied COPYING identifies zlib/libpng terms for NSIS and zlib and separate licenses for optional modules. The broader COPYING text is retained. No assertion of independent source reproduction.
+
+The local package inventory includes 38 Cargo registry packages across the locked Windows graph, their declared license expressions and available license texts including Unicode data. This is a conservative build inventory. No new third-party Rust package was introduced. Review Rust standard library and CRT terms, the original artwork, all bundled notices and any optional future signing tools. No application license is inferred. The SDK's LICENSE.LGPL is LGPL 2.1, pinned at SHA-256 `72b672113d642cbb8ef5dcc76938db801983c56e50b1400ab930f1a64d6dc8d9`. The supplied inventory includes codecs, TLS, scripting and other build packages. Further evidence is required to distinguish linked libraries from build inputs. See the open obligations below. The development notice is insufficient for public distribution.
+
+The rolling SDK download returned 404 on 2026-12-30. The preserved local ZIP and contents verified successfully. A fresh CI machine needs an authorized source for those bytes. The release guard requires a separate reviewed record tied to the exact version and input digests.
+
 The [input system](SHORTCUTS.md) reuses windows-rs, serde, TOML and the existing pinned libmpv command API. PotPlayer is a documentation reference only. No PotPlayer code, binaries, settings or assets are required.
 
 ## Native interface

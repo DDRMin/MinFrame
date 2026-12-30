@@ -1,5 +1,11 @@
 # Playback measurements
 
+## Packaged launches · 2026-12-30
+
+The installed and portable binaries were byte-identical. On the 175% SDR desktop the installed and portable AVC/AAC smoke trials both reported 217 presents and zero renderer and decoder drops to EOF. The first restart in each of those new directories took over three seconds. Existing output and index warnings appeared.
+
+Six alternating pairs used `scripts/startup.py`'s trial function on the workspace release and a fresh portable extraction with identical player digests, isolated LocalAppData and the same synthetic AVC MKV. The workspace copy went first on odd pairs. Elapsed milliseconds to first playback restart were 1079, 698, 790, 770, 715, 728 for the workspace and 4136, 742, 879, 817, 649, 710 for portable. Medians were 749 and 779.5 ms. These small samples mix initial and repeated starts. The slow first portable start needs follow-up. No causal attribution, sustained power, memory or GPU comparison is established.
+
 Record whether Explorer has created the taskbar button during hidden and minimized comparisons. The earlier UI measurements predate taskbar progress. With `--diagnostics`, `event=taskbar` records accepted shell updates, including resets. See [clock behavior](UI-ARCHITECTURE.md#windows-taskbar).
 
 Single-video launches now include a bounded sibling scan when the filename suggests a series. Use a dedicated folder with one fixture for isolated startup measurements. Smoke, recovery, idle and memory probes keep their exact input list. The series scenario in `python scripts/ui_test.py --no-capture` uses isolated copies of the synthetic AVC clip to check startup selection and automatic advancement.

@@ -1,5 +1,15 @@
 # MinFrame 0.1.0-dev · Phases 4 and 5 · 2026-12-29
 
+## Windows distribution · 2026-12-30
+
+The [offline installer and portable ZIP](RELEASE.md) are built locally for evaluation. [ADR 006](decisions/006-windows-packaging.md) records the implementation. No release, upload, public package or WinGet PR was created. The working tree contained separate playback and UI edits. Those are included in the tested local player and excluded from the distribution commits. The inventory records a dirty working tree at packaging time.
+
+The working tree passed formatting, locked workspace check, all-target Clippy with warnings denied, 57 Rust tests, both builds and AMD64 PE checks. A clean Git export of dd387e0 passed the same build gate with 54 tests. The desktop transport test passed separately on the working tree. Seven Python tests and actionlint passed. The release guard refused the missing review record. WinGet 1.30.320 validated preview manifests against the final unsigned installer hash. The proposed package directory returned 404. Recheck the namespace before submission.
+
+On Windows 11 x64, 175% SDR, the approved temporary per-user tests exercised setup screen capture, cancellation, concurrent startup, silent progress and fully silent deployment, non-ASCII paths with spaces, both shortcut locations, registration and Explorer commands, reinstall, repair, unknown-file refusal and a simulated interruption after retiring the original directory. A running installed player caused exit 32 by default. Explicit close ended only that player. Independent portable settings, failed engine loads, uninstall and preserved profile data passed. A separate run of the non-desktop suite passed. The registration, links and test directories were removed. Initial tests left small cleanup workers in Temp, which were removed after digest checks. Subsequent tests redirect Temp into the disposable directory.
+
+The 720p smoke and installed and portable AVC/AAC trials reached EOF using D3D11VA and WASAPI with zero reported renderer or decoder drops. Existing swap-chain output and MKV index diagnostics remain. See [startup samples](BENCHMARKING.md). Unverified items include a real earlier-version migration, hard power loss, clean disconnected VM, signing, actual hosted workflows and WinGet installs, physical HDR, assistive technology and additional DPI and system themes. Public distribution is blocked by [review and SDK availability](DEPENDENCIES.md).
+
 ## Playback bar visibility and windowed subtitles · 2026-12-29
 
 [Playback bar](APPEARANCE.md#fullscreen-controls) now labels the shared Auto-hide and Always show choices explicitly, preserving existing preferences. The fullscreen hover strip reaches both bottom corners. Leaving starts a reversible [slide and fade](ANIMATIONS.md). Windowed and fullscreen playback keep bottom dialogue clear through the last frame of the exit. This supersedes the immediate fullscreen removal described below.
