@@ -51,6 +51,23 @@ fn run() -> Result<(), String> {
     if files.is_empty() && (options.smoke || options.recover || options.idle) {
         return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
     }
-    storage::initialize()?;
+    if let Err(error) = storage::initialize() {
+        if !options.smoke && !options.diagnostics {
+            use windows::{
+                Win32::UI::WindowsAndMessaging::*,
+                core::{HSTRING, w},
+            };
+            // SAFETY: the synchronous alert borrows temporary UTF-16 strings.
+            unsafe {
+                MessageBoxW(
+                    None,
+                    &HSTRING::from(&error),
+                    w!("MinFrame settings"),
+                    MB_ICONERROR,
+                );
+            }
+        }
+        return Err(error);
+    }
     desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())
 }

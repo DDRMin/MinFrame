@@ -15,6 +15,7 @@ try {
     foreach ($mode in 'debug','release') {
         $dir = "target\$triple\$mode"
         & "$PSScriptRoot\check-x64.ps1" "$dir\minframe.exe"
+        & "$PSScriptRoot\check-x64.ps1" "$dir\minframe-setup.exe"
         foreach ($file in Get-ChildItem -LiteralPath $dir -Filter '*.dll') {
             if ($file.Name -ne 'libmpv-2.dll') { throw "Unreviewed dependency $file" }
             & "$PSScriptRoot\stage.ps1" -Mode $mode -Dll $file.FullName

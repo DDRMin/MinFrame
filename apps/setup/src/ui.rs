@@ -1,0 +1,443 @@
+//! All control access remains on the UI thread. The worker posts scalar milestones.
+use super::*;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use windows::{
+    UI::ViewManagement::*,
+    Win32::{
+        Foundation::*,
+        Graphics::{Dwm::*, Gdi::*},
+        UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*},
+    },
+    core::PCWSTR,
+};
+mod paint;
+
+const CLICK: u32 = WM_APP + 1;
+const UPDATE: u32 = WM_APP + 2;
+const END: u32 = WM_APP + 3;
+const REFLOW: u32 = WM_APP + 4;
+const PATH: i32 = 11;
+const ADVANCED: i32 = 12;
+const LICENSE: i32 = 13;
+const START: i32 = 14;
+const CANCEL: i32 = 15;
+const LAUNCH: i32 = 16;
+const DARK: isize = 256;
+const OPEN: isize = 512;
+const GLASS: isize = 1024;
+const CONTRAST: isize = 2048;
+
+fn child(h: HWND, id: i32) -> HWND {
+    // SAFETY: controls are owned by the parent window through destruction.
+    unsafe { GetDlgItem(Some(h), id).unwrap_or_default() }
+}
+fn label(h: HWND) -> String {
+    let mut buf = [0u16; 512];
+    // SAFETY: GetWindowTextW bounds writes to buf.
+    let n = unsafe { GetWindowTextW(h, &mut buf) };
+    String::from_utf16_lossy(&buf[..n as usize])
+}
+fn scale(h: HWND, x: i32) -> i32 {
+    // SAFETY: owner thread with a live window.
+    (x * unsafe { GetDpiForWindow(h) } as i32 + 48) / 96
+}
+fn layout(h: HWND, state: isize, first: bool) -> Result<HFONT> {
+    let s = |x| scale(h, x);
+    let progress = state & 255;
+    let active = progress == 0;
+    let advanced = active && !REMOVE && state & OPEN != 0;
+    let done = progress == 100;
+    let height = if advanced {
+        434
+    } else if active && !REMOVE {
+        328
+    } else {
+        270
+    };
+    // SAFETY: all children exist, all sizes are logical units converted once.
+    unsafe {
+        SetWindowLongPtrW(h, GWLP_USERDATA, state);
+        let mut r = RECT {
+            right: s(512),
+            bottom: s(height),
+            ..Default::default()
+        };
+        AdjustWindowRectExForDpi(
+            &mut r,
+            WS_CAPTION | WS_SYSMENU,
+            false,
+            Default::default(),
+            GetDpiForWindow(h),
+        )?;
+        let (w, y) = (r.right - r.left, r.bottom - r.top);
+        let flags = if first {
+            SWP_NOZORDER
+        } else {
+            SWP_NOZORDER | SWP_NOMOVE
+        };
+        SetWindowPos(
+            h,
+            None,
+            (GetSystemMetrics(SM_CXSCREEN) - w) / 2,
+            (GetSystemMetrics(SM_CYSCREEN) - y) / 2,
+            w,
+            y,
+            flags,
+        )?;
+        let font = paint::font(s(14), 400);
+        let details = active && !REMOVE;
+        for (id, x, y, w, b, visible) in [
+            (PATH, 44, 156, 424, 23, details),
+            (ADVANCED, 32, 196, 154, 32, details),
+            (17, 44, 238, 410, 25, advanced),
+            (18, 44, 269, 410, 25, advanced),
+            (19, 44, 300, 410, 25, advanced),
+            (LICENSE, 32, height - 67, 120, 38, active),
+            (
+                CANCEL,
+                if active { 235 } else { 380 },
+                height - 67,
+                100,
+                38,
+                !done && progress < 90,
+            ),
+            (START, 346, height - 67, 134, 38, active || done),
+            (LAUNCH, 36, height - 62, 245, 28, done && !REMOVE),
+        ] {
+            let c = child(h, id);
+            SendMessageW(
+                c,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(0)),
+            );
+            SetWindowPos(
+                c,
+                None,
+                s(x),
+                s(y),
+                s(w),
+                s(b),
+                SWP_NOZORDER
+                    | if visible {
+                        SWP_SHOWWINDOW
+                    } else {
+                        SWP_HIDEWINDOW
+                    },
+            )?;
+        }
+        SetWindowTextW(
+            child(h, ADVANCED),
+            if advanced {
+                w!("−  Fewer options")
+            } else {
+                w!("+  More options")
+            },
+        )?;
+        if done {
+            SetWindowTextW(child(h, START), w!("Finish"))?;
+        }
+        let _ = InvalidateRect(Some(h), None, true);
+        Ok(font)
+    }
+}
+unsafe extern "system" fn procedure(h: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // SAFETY: Windows dispatches synchronously. Only scalar state is retained.
+    // Defer actions to the outer pump to avoid re-entering transaction logic.
+    unsafe {
+        match msg {
+            WM_COMMAND if w.0 >> 16 == 0 => {
+                let _ = PostMessageW(Some(h), CLICK, WPARAM(w.0 & 65535), LPARAM(0));
+            }
+            WM_CLOSE => {
+                let _ = PostMessageW(Some(h), CLICK, WPARAM(CANCEL as usize), LPARAM(0));
+            }
+            WM_DPICHANGED => {
+                let rect = *(l.0 as *const RECT);
+                let _ = SetWindowPos(
+                    h,
+                    None,
+                    rect.left,
+                    rect.top,
+                    0,
+                    0,
+                    SWP_NOZORDER | SWP_NOSIZE,
+                );
+                let _ = PostMessageW(Some(h), REFLOW, WPARAM(0), LPARAM(0));
+            }
+            WM_PAINT => paint::window(h),
+            WM_ERASEBKGND => return LRESULT(1),
+            WM_DRAWITEM => {
+                paint::button(h, &*(l.0 as *const DRAWITEMSTRUCT));
+                return LRESULT(1);
+            }
+            WM_CTLCOLORSTATIC | WM_CTLCOLOREDIT => {
+                return paint::control(
+                    h,
+                    HDC(w.0 as *mut _),
+                    msg == WM_CTLCOLOREDIT || HWND(l.0 as *mut _) == child(h, PATH),
+                );
+            }
+            _ => return DefWindowProcW(h, msg, w, l),
+        }
+    }
+    LRESULT(0)
+}
+
+pub fn show(mut p: Plan, mut log: fs::File) -> Result<()> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut worker = None;
+    // SAFETY: one window and message pump on the creating thread. Children borrow
+    // the current font until replaced or destroyed. Window messages carry no pointers
+    // from the worker, which is joined before closing the window.
+    unsafe {
+        let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let instance = HINSTANCE(GetModuleHandleW(None)?.0);
+        let class = w!("MinFrame.Setup");
+        let data = WNDCLASSW {
+            hInstance: instance,
+            lpszClassName: class,
+            lpfnWndProc: Some(procedure),
+            hIcon: LoadIconW(Some(instance), PCWSTR(std::ptr::without_provenance(1)))?,
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            ..Default::default()
+        };
+        if RegisterClassW(&data) == 0 {
+            return Err(io::Error::last_os_error().into());
+        }
+        let h = CreateWindowExW(
+            Default::default(),
+            class,
+            &HSTRING::from(TITLE),
+            WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
+            0,
+            0,
+            500,
+            400,
+            None,
+            None,
+            Some(instance),
+            None,
+        )?;
+        let primary = if REMOVE {
+            "Uninstall"
+        } else if p.previous.is_none() {
+            "Install"
+        } else if p.version == VERSION {
+            "Repair"
+        } else {
+            "Update"
+        };
+        for (id, text) in [
+            (PATH, p.path.to_string_lossy().as_ref()),
+            (ADVANCED, "More options"),
+            (17, "Create a desktop shortcut"),
+            (18, "Show MinFrame in Open with"),
+            (19, "Add Play with MinFrame to Explorer"),
+            (LICENSE, "Licenses"),
+            (CANCEL, "Cancel"),
+            (START, primary),
+            (LAUNCH, "Launch MinFrame"),
+        ] {
+            let edit = id == PATH;
+            let style = if edit {
+                ES_AUTOHSCROLL
+            } else if id >= LAUNCH {
+                BS_AUTOCHECKBOX
+            } else {
+                BS_OWNERDRAW
+            };
+            let c = CreateWindowExW(
+                Default::default(),
+                if edit { w!("EDIT") } else { w!("BUTTON") },
+                &HSTRING::from(text),
+                WS_CHILD | WS_TABSTOP | WINDOW_STYLE(style as u32),
+                0,
+                0,
+                1,
+                1,
+                Some(h),
+                Some(HMENU(id as usize as *mut _)),
+                Some(instance),
+                None,
+            )?;
+            if edit {
+                SendMessageW(c, EM_SETLIMITTEXT, Some(WPARAM(190)), None);
+                SendMessageW(
+                    c,
+                    EM_SETREADONLY,
+                    Some(WPARAM(p.previous.is_some() as usize)),
+                    None,
+                );
+            }
+            if id == LAUNCH || id >= 17 && p.options.as_bytes()[(id - 17) as usize] == b'1' {
+                SendMessageW(c, BM_SETCHECK, Some(WPARAM(1)), None);
+            }
+        }
+        let mut state = paint::theme(h);
+        let motion = state & CONTRAST == 0
+            && UISettings::new().is_ok_and(|s| s.AnimationsEnabled().unwrap_or(false));
+        let mut shown = 0isize;
+        let mut font = layout(h, state, true)?;
+        let _ = ShowWindow(h, SW_SHOW);
+        let _ = SetFocus(Some(child(h, if REMOVE { CANCEL } else { START })));
+        if p.progress {
+            PostMessageW(Some(h), CLICK, WPARAM(START as usize), LPARAM(0))?;
+        }
+        let mut msg = MSG::default();
+        let result = loop {
+            if GetMessageW(&mut msg, None, 0, 0).0 <= 0 {
+                break Err(Failure(1602, "Window closed".into()));
+            }
+            let checked = |id| SendMessageW(child(h, id), BM_GETCHECK, None, None).0 == 1;
+            let mut id = msg.wParam.0 as i32;
+            match msg.message {
+                UPDATE => {
+                    let target = msg.wParam.0 as isize;
+                    state = (state & !255) | target;
+                    // Ease only up to a milestone already reported by the worker.
+                    if motion && target < 100 && SetTimer(Some(h), 1, 16, None) != 0 {
+                        state = (state & 0xffff) | (shown << 16);
+                    } else {
+                        shown = target;
+                        state = (state & 0xffff) | (target << 16);
+                    }
+                }
+                WM_TIMER if msg.wParam.0 == 1 => {
+                    let target = state & 255;
+                    shown += ((target - shown) + 2) / 3;
+                    if shown >= target {
+                        let _ = KillTimer(Some(h), 1);
+                    }
+                    state = (state & 0xffff) | (shown << 16);
+                    SetWindowLongPtrW(h, GWLP_USERDATA, state);
+                    let bar = RECT {
+                        left: scale(h, 33),
+                        right: scale(h, 479),
+                        top: scale(h, 160),
+                        bottom: scale(h, 168),
+                    };
+                    let _ = InvalidateRect(Some(h), Some(&bar), false);
+                    continue;
+                }
+                REFLOW => {}
+                END => {
+                    let Some(job): Option<std::thread::JoinHandle<Result<()>>> = worker.take()
+                    else {
+                        continue;
+                    };
+                    let result = job
+                        .join()
+                        .map_err(|_| invalid("Installation interrupted."))?;
+                    if p.progress || result.is_err() {
+                        break result;
+                    }
+                    state = (state & !255) | 100;
+                }
+                CLICK | WM_KEYDOWN if msg.message == CLICK || matches!(id, 13 | 27) => {
+                    if msg.message == WM_KEYDOWN {
+                        id = if id == 27 || msg.hwnd == child(h, CANCEL) {
+                            CANCEL
+                        } else if msg.hwnd == child(h, ADVANCED) {
+                            ADVANCED
+                        } else if msg.hwnd == child(h, LICENSE) {
+                            LICENSE
+                        } else {
+                            START
+                        }
+                    }
+                    match id {
+                        CANCEL | 2 if worker.is_some() => {
+                            if state & 255 < 90 {
+                                cancel.store(true, Ordering::Release);
+                                SetWindowTextW(child(h, CANCEL), w!("Stopping…"))?;
+                            }
+                            continue;
+                        }
+                        CANCEL | 2 => {
+                            break if state & 255 == 100 {
+                                Ok(())
+                            } else {
+                                Err(Failure(1602, "Cancelled".into()))
+                            };
+                        }
+                        START if worker.is_some() => continue,
+                        START if state & 255 == 100 => {
+                            if !REMOVE && checked(LAUNCH) {
+                                process::Command::new(p.path.join("minframe.exe"))
+                                    .current_dir(&p.path)
+                                    .spawn()?;
+                            }
+                            break Ok(());
+                        }
+                        ADVANCED => state ^= OPEN,
+                        LICENSE => {
+                            MessageBoxW(
+                                Some(h),
+                                &HSTRING::from(include_str!(
+                                    "../../../packaging/windows/NOTICE.txt"
+                                )),
+                                w!("MinFrame licenses"),
+                                MB_OK,
+                            );
+                            continue;
+                        }
+                        START => {
+                            p.path = label(child(h, PATH)).into();
+                            p.options = (17..=19)
+                                .map(|id| if checked(id) { '1' } else { '0' })
+                                .collect();
+                            let plan = p.clone();
+                            let stop = cancel.clone();
+                            let mut output = log.try_clone()?;
+                            let hwnd = h.0 as usize;
+                            state = (state & !255) | 1;
+                            worker = Some(std::thread::spawn(move || {
+                                let post = |message, value| {
+                                    let _ = PostMessageW(
+                                        Some(HWND(hwnd as *mut _)),
+                                        message,
+                                        WPARAM(value),
+                                        LPARAM(0),
+                                    );
+                                };
+                                let result = transaction::apply(
+                                    &plan,
+                                    &mut output,
+                                    &|n, _| post(UPDATE, n as usize),
+                                    &stop,
+                                );
+                                post(END, 0);
+                                result
+                            }));
+                        }
+                        _ => continue,
+                    }
+                }
+                _ => {
+                    if !IsDialogMessageW(h, &msg).as_bool() {
+                        let _ = TranslateMessage(&msg);
+                        DispatchMessageW(&msg);
+                    }
+                    continue;
+                }
+            }
+            let old = font;
+            font = layout(h, state, false)?;
+            let _ = DeleteObject(old.into());
+            if state & 255 == 100 {
+                let _ = SetFocus(Some(child(h, START)));
+            }
+        };
+        if let Some(job) = worker {
+            let _ = job.join();
+        }
+        DestroyWindow(h)?;
+        let _ = DeleteObject(font.into());
+        writeln!(log, "window closed")?;
+        result
+    }
+}

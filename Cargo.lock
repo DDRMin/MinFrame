@@ -96,6 +96,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "minframe-setup"
+version = "0.1.0-dev"
+dependencies = [
+ "sha2",
+ "windows",
+]
+
+[[package]]
 name = "mpv-backend"
 version = "0.1.0-dev"
 dependencies = [

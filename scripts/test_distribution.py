@@ -1,0 +1,270 @@
+"""Disposable per-user test. Run on an empty profile. No global input or settings."""
+import argparse
+import ctypes as c
+from ctypes import wintypes as w
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import winreg
+import zipfile
+from unittest.mock import patch
+from package_windows import NAME, TARGET, VERSION, digest, pe
+
+DIST = TARGET / "dist"
+SETUP = DIST / f"{NAME}-setup.exe"
+PORTABLE = DIST / f"{NAME}-portable.zip"
+KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DDRMin.MinFrame"
+SHELL = r"Software\Classes\SystemFileAssociations\.mp4\shell\DDRMin.MinFrame"
+PROG = r"Software\Classes\DDRMin.MinFrame.Media"
+ui = c.WinDLL("user32", winmode=0x800)
+ui.GetDlgItem.restype = w.HWND
+ui.GetDlgItem.argtypes = [w.HWND, c.c_int]
+ui.PostMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+ui.GetWindowThreadProcessId.argtypes = [w.HWND, c.POINTER(w.DWORD)]
+ui.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+ui.GetClientRect.argtypes = [w.HWND, c.POINTER(w.RECT)]
+ui.SetProcessDpiAwarenessContext(c.c_void_p(-4))
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def value(key, field=""):
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return winreg.QueryValueEx(k, field)[0]
+    except FileNotFoundError:
+        return None
+
+
+def shell_folder(csidl):
+    buf = c.create_unicode_buffer(1024)
+    require(c.WinDLL("shell32", winmode=0x800).SHGetFolderPathW(None, csidl, None, 0, buf) == 0,
+            "Cannot resolve shell folders")
+    return Path(buf.value)
+
+
+def clean():
+    for folder in (2, 16):
+        require(not (shell_folder(folder) / "MinFrame.lnk").exists(), "Existing MinFrame link")
+    for key, field in [(KEY, "InstallLocation"), (PROG, ""), (SHELL, ""),
+                       (r"Software\RegisteredApplications", "MinFrame")]:
+        require(value(key, field) is None, f"Existing MinFrame registration {key}")
+
+
+def window(proc, cls="MinFrame.Setup"):
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def check(hwnd, unused):
+        pid = w.DWORD()
+        ui.GetWindowThreadProcessId(hwnd, c.byref(pid))
+        name = c.create_unicode_buffer(96)
+        ui.GetClassNameW(hwnd, name, 96)
+        if pid.value == proc.pid and name.value == cls:
+            found.append(hwnd)
+        return True
+
+    for _ in range(200):
+        ui.EnumWindows(check, 0)
+        if found and proc.poll() is None:
+            return found[0]
+        if proc.poll() is not None:
+            break
+        time.sleep(.05)
+    raise RuntimeError(f"No test window {cls}, exit {proc.poll()}")
+
+
+def capture(hwnd, name):
+    # Print only our test HWND. No desktop or other applications.
+    gdi = c.WinDLL("gdi32", winmode=0x800)
+    ui.GetDC.restype = gdi.CreateCompatibleDC.restype = gdi.CreateCompatibleBitmap.restype = w.HANDLE
+    ui.GetDC.argtypes = [w.HWND]
+    ui.PrintWindow.argtypes = [w.HWND, w.HDC, w.UINT]
+    gdi.CreateCompatibleDC.argtypes = [w.HDC]
+    gdi.CreateCompatibleBitmap.argtypes = [w.HDC, c.c_int, c.c_int]
+    gdi.SelectObject.argtypes = [w.HDC, w.HANDLE]
+    gdi.GetBitmapBits.argtypes = [w.HANDLE, c.c_long, c.c_void_p]
+    r = w.RECT()
+    ui.GetClientRect(hwnd, c.byref(r))
+    dc = ui.GetDC(hwnd)
+    copy = gdi.CreateCompatibleDC(dc)
+    bmp = gdi.CreateCompatibleBitmap(dc, r.right, r.bottom)
+    gdi.SelectObject(copy, bmp)
+    require(ui.PrintWindow(hwnd, copy, 3), "PrintWindow failed")
+    buf = c.create_string_buffer(4*r.right*r.bottom)
+    require(gdi.GetBitmapBits(bmp, len(buf), buf) == len(buf), "Capture failed")
+    gdi.DeleteDC(w.HDC(copy))
+    gdi.DeleteObject(w.HANDLE(bmp))
+    ui.ReleaseDC(w.HWND(hwnd), w.HDC(dc))
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pixel_format",
+                    "bgr0", "-video_size", f"{r.right}x{r.bottom}", "-i", "-", "-frames:v", "1",
+                    TARGET / f"installer-{name}.png"], input=buf.raw, check=True, timeout=8)
+
+
+def click(h, number):
+    require(ui.PostMessageW(ui.GetDlgItem(h, number), 0xf5, 0, 0), "BM_CLICK failed")
+
+
+def run(exe, *args, expected=0):
+    result = subprocess.run([exe, *args], timeout=75)
+    require(result.returncode == expected, f"{exe.name} returned {result.returncode}, expected {expected}")
+
+
+def desktop_install(folder):
+    with subprocess.Popen([SETUP, "/S", "/PROGRESS", f"/D={folder}"]) as proc:
+        hwnd = window(proc)
+        time.sleep(.12)
+        ui.PostMessageW(hwnd, 0x10, 0, 0)
+        require(proc.wait(timeout=30) == 1602 and not folder.exists(), "Unsafe cancellation")
+    clean()
+    with subprocess.Popen([SETUP, "/DESKTOP", "/REGISTER", "/CONTEXT", f"/D={folder}"]) as proc:
+        h = window(proc)
+        try:
+            time.sleep(.45)
+            capture(h, "welcome")
+            click(h, 12)
+            time.sleep(.25)
+            capture(h, "options")
+            run(SETUP, "/S", expected=1618)
+            click(h, 14)
+            time.sleep(.38)
+            capture(h, "progress")
+            for _ in range(200):
+                if value(KEY, "InstallLocation"):
+                    break
+                time.sleep(.1)
+            time.sleep(.6)
+            capture(h, "complete")
+        finally:
+            ui.PostMessageW(h, 0x10, 0, 0)
+            require(proc.wait(timeout=12) == 0, "Interactive install did not complete")
+
+
+def playback(folder, portable, work, clip):
+    data = work / "profile"
+    env = dict(os.environ, LOCALAPPDATA=str(data))
+    data = data / "MinFrame"
+    data.mkdir(parents=True)
+    (data / "Presets").mkdir()
+    sentinel = data / "Presets/keep.toml"
+    sentinel.write_text("# user preference")
+    for exe in [portable / "minframe.exe", folder / "minframe.exe"]:
+        result = subprocess.run([exe, "--smoke", clip], env=env, capture_output=True, timeout=45)
+        (TARGET / f"smoke-{exe.parent.name}.log").write_bytes(result.stderr)
+        require(result.returncode == 0, "Playback failed")
+    with subprocess.Popen([portable / "minframe.exe"], env=env) as other:
+        try:
+            window(other, "MinFrame.Window")
+            with subprocess.Popen([folder / "minframe.exe"], env=env) as player:
+                installed = window(player, "MinFrame.Window")
+                try:
+                    run(SETUP, "/S", expected=32)
+                    require(player.poll() is None, "Unrequested close")
+                    run(SETUP, "/S", "/CLOSE")
+                    require(player.wait(timeout=3) == 0, "Graceful close failed")
+                    require(other.poll() is None, "Portable instance affected")
+                finally:
+                    if player.poll() is None:
+                        ui.PostMessageW(installed, 0x10, 0, 0)
+        finally:
+            if other.poll() is None:
+                ui.PostMessageW(window(other, "MinFrame.Window"), 0x10, 0, 0)
+                other.wait(timeout=15)
+    require((portable / "Data/placement.txt").exists() and (data / "placement.txt").exists(),
+            "Missing isolated placement")
+    require(sentinel.read_text() == "# user preference", "Preferences changed")
+    dll = portable / "libmpv-2.dll"
+    dll.rename(portable / "missing")
+    for bad in (None, b"MZ"):
+        if bad:
+            dll.write_bytes(bad)
+        result = subprocess.run([portable / "minframe.exe", "--smoke", clip], env=env, timeout=20)
+        require(result.returncode != 0, "Invalid engine accepted")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--desktop", type=Path, help="Use a local audio/video clip and capture setup")
+    parser.add_argument("--previous", type=Path, help="Reviewed previous installer")
+    args = parser.parse_args()
+    for line in (DIST / "SHA256SUMS.txt").read_text().splitlines():
+        sha, name = line.split("  ")
+        require(Path(name).name == name and digest(DIST / name) == sha, "Checksum mismatch")
+    clean()
+    pe(SETUP)
+    with tempfile.TemporaryDirectory(dir=TARGET) as temp, patch.dict(os.environ, TEMP=temp, TMP=temp):
+        work = Path(temp)
+        folder = work / "MinFrame 视频"
+        portable = work / "Portable 東京"
+        with zipfile.ZipFile(PORTABLE) as z:
+            z.extractall(portable)
+        for file in ("minframe.exe", "libmpv-2.dll"):
+            pe(portable / file)
+        require((portable / "MinFrame.portable").is_file(), "Missing portable marker")
+        run(SETUP, "/S", "/D=relative", expected=87)
+        run(SETUP, "/S", f"/D={portable}", expected=87)
+        try:
+            if args.previous:
+                run(args.previous, "/S", "/DESKTOP", "/REGISTER", "/CONTEXT", f"/D={folder}")
+                require(value(KEY, "DisplayVersion") != VERSION, "Not an older package")
+                run(SETUP, "/S")
+            elif args.desktop:
+                desktop_install(folder)
+            else:
+                run(SETUP, "/S", "/DESKTOP", "/REGISTER", "/CONTEXT", f"/D={folder}")
+            require(value(KEY, "InstallLocation") == str(folder), "Incorrect install location")
+            require(value(KEY, "DisplayVersion") == VERSION, "Version mismatch")
+            require(value(PROG + r"\shell\open\command") == f'"{folder}\\minframe.exe" -- "%1"', "Bad command")
+            require(value(SHELL) == "Play with MinFrame", "Missing context menu")
+            for csidl in (2, 16):
+                require((shell_folder(csidl) / "MinFrame.lnk").is_file(), "Missing shortcut")
+            for file in ("minframe.exe", "libmpv-2.dll"):
+                require(digest(folder / file) == digest(portable / file), "Binary mismatch")
+            pe(folder / "Uninstall.exe")
+            unexpected = folder / "user.txt"
+            unexpected.write_text("preserve")
+            run(SETUP, "/S", expected=87)
+            require(unexpected.read_text() == "preserve", "Unexpected file removed")
+            unexpected.unlink()
+            # Simulate interruption after the old directory has been moved aside.
+            folder.rename(Path(str(folder) + ".MinFrame-previous"))
+            run(SETUP, "/S", f"/LOG={work / 'repair.log'}")
+            require("Ok(())" in (work / "repair.log").read_text(encoding="utf8"), "Missing log")
+            if args.desktop:
+                run(SETUP, "/S", "/PROGRESS")
+                playback(folder, portable, work, args.desktop.resolve())
+        finally:
+            if value(KEY, "InstallLocation") == str(folder):
+                run(folder / "Uninstall.exe", "/S")
+            retired = Path(str(folder) + ".MinFrame-previous")
+            for _ in range(120):
+                if not retired.exists():
+                    break
+                time.sleep(.1)
+            clean()
+            require(not folder.exists() and not retired.exists(), "Uninstall incomplete")
+        if args.desktop:
+            require((work / "profile/MinFrame/Presets/keep.toml").read_text() == "# user preference",
+                    "Preferences removed")
+        run(SETUP, "/S", f"/D={folder}")
+        try:
+            require(not (shell_folder(16) / "MinFrame.lnk").exists(), "Unexpected desktop shortcut")
+            require(value(SHELL) is None and value(PROG) is None, "Unexpected media registrations")
+        finally:
+            run(folder / "Uninstall.exe", "/S")
+            for _ in range(120):
+                if not retired.exists():
+                    break
+                time.sleep(.1)
+            clean()
+            require(not retired.exists(), "Maintenance host still present")
+    print("Distribution checks passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,11 @@
+MinFrame for Windows 11 x64
+
+Extract the entire archive into a trusted folder that only you can modify.
+Keep MinFrame.portable beside minframe.exe. Run minframe.exe directly.
+Settings, shortcuts, window position and presets stay in Data. Back up
+that folder and keep it when replacing the program files. Removing the
+marker selects the regular Windows user profile. No playback history
+is currently recorded. Exports go to the location you choose.
+
+If startup fails, check write access and extract a fresh copy. Keep the
+supplied libmpv-2.dll unchanged. See NOTICE.txt before sharing.

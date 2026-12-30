@@ -1,6 +1,6 @@
 use std::{env, fs, path::PathBuf, process::Command};
 
-fn main() {
+pub fn main() {
     // mpv uses Windows version helpers before configuring DXGI colour spaces.
     let bin = env!("CARGO_PKG_NAME");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../windows");
