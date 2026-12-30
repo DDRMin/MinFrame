@@ -2,19 +2,22 @@ use std::{env, fs, path::PathBuf, process::Command};
 
 fn main() {
     // mpv uses Windows version helpers before configuring DXGI colour spaces.
-    let dir = std::env::var("CARGO_MANIFEST_DIR").expect("Cargo manifest directory");
-    println!("cargo:rerun-if-changed=minframe.manifest");
-    println!("cargo:rustc-link-arg-bin=minframe=/MANIFEST:EMBED");
-    println!("cargo:rustc-link-arg-bin=minframe=/MANIFESTINPUT:{dir}/minframe.manifest");
+    let bin = env!("CARGO_PKG_NAME");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../windows");
+    println!("cargo:rerun-if-changed=../windows/minframe.manifest");
+    println!("cargo:rustc-link-arg-bin={bin}=/MANIFEST:EMBED");
+    println!(
+        "cargo:rustc-link-arg-bin={bin}=/MANIFESTINPUT:{}/minframe.manifest",
+        dir.display()
+    );
     assert_eq!(
         std::env::var("TARGET").as_deref(),
         Ok("x86_64-pc-windows-msvc"),
         "Windows components require x86_64-pc-windows-msvc"
     );
-    println!("cargo:rerun-if-changed=minframe.rc");
-    println!("cargo:rerun-if-changed=minframe.ico");
-    println!("cargo:rerun-if-changed=playing.ico");
-    println!("cargo:rerun-if-changed=paused.ico");
+    for asset in ["minframe.rc", "minframe.ico", "playing.ico", "paused.ico"] {
+        println!("cargo:rerun-if-changed=../windows/{asset}");
+    }
     println!("cargo:rerun-if-env-changed=WindowsSdkDir");
     let sdk = env::var_os("WindowsSdkDir")
         .map(PathBuf::from)
@@ -32,12 +35,23 @@ fn main() {
         .expect("Windows SDK x64 resource compiler not found");
     let resource =
         PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory")).join("minframe.res");
+    let version = env!("CARGO_PKG_VERSION");
+    let numeric = format!(
+        "{},{},{},0",
+        env!("CARGO_PKG_VERSION_MAJOR"),
+        env!("CARGO_PKG_VERSION_MINOR"),
+        env!("CARGO_PKG_VERSION_PATCH")
+    );
     let status = Command::new(rc)
+        .current_dir(dir)
+        .arg(format!("/dVERSION_TEXT=\"{version}\""))
+        .arg(format!("/dVERSION_NUM={numeric}"))
+        .arg(format!("/dFILE_NAME=\"{bin}.exe\""))
         .args(["/nologo", "/fo"])
         .arg(&resource)
         .arg("minframe.rc")
         .status()
         .expect("run Windows SDK resource compiler");
     assert!(status.success(), "failed to compile MinFrame icon");
-    println!("cargo:rustc-link-arg-bin=minframe={}", resource.display());
+    println!("cargo:rustc-link-arg-bin={bin}={}", resource.display());
 }

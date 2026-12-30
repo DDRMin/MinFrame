@@ -1,3 +1,27 @@
 1 ICON "minframe.ico"
 2 ICON "playing.ico"
 3 ICON "paused.ico"
+
+1 VERSIONINFO
+FILEVERSION VERSION_NUM
+PRODUCTVERSION VERSION_NUM
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "DDRMin"
+            VALUE "FileDescription", "MinFrame"
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "OriginalFilename", FILE_NAME
+            VALUE "ProductName", "MinFrame"
+            VALUE "ProductVersion", VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

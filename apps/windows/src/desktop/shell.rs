@@ -249,11 +249,7 @@ pub fn dropped(drop: HDROP) -> Result<Playlist> {
     media(paths)
 }
 fn root() -> Result<PathBuf> {
-    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("Local app data unavailable")?);
-    if !dir.is_absolute() {
-        return Err("Invalid app data location".into());
-    }
-    Ok(dir.join("MinFrame"))
+    Ok(crate::storage::root()?.to_owned())
 }
 fn read(path: &Path) -> Result<Appearance> {
     let mut text = String::new();

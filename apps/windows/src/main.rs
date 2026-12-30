@@ -1,6 +1,7 @@
 //! MinFrame Windows entry point.
 
 mod desktop;
+mod storage;
 use player_core::Config;
 use std::{env, process::ExitCode};
 
@@ -50,5 +51,6 @@ fn run() -> Result<(), String> {
     if files.is_empty() && (options.smoke || options.recover || options.idle) {
         return Err("usage: minframe [--profile balanced|performance|battery-saver] [--diagnostics] FILE [FILE ...]".into());
     }
+    storage::initialize()?;
     desktop::run(files, config.settings()?, options).map_err(|e| e.to_string())
 }
