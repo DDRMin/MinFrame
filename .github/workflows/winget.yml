@@ -1,0 +1,39 @@
+name: Prepare WinGet update
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: winget-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'DDRMin/MinFrame' && !github.event.release.prerelease
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check stable source and final release bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Stable tags only' }
+          python scripts/release_guard.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $name = "MinFrame-$($tag.Substring(1))-windows-x64-setup.exe"
+          gh release download $tag --repo $env:GITHUB_REPOSITORY -D target/dist -p $name -p SHA256SUMS.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash -LiteralPath "target/dist/$name").Hash.ToLowerInvariant()
+          if ((Get-Content target/dist/SHA256SUMS.txt) -cnotcontains "$hash  $name") { throw 'Checksum mismatch' }
+      - name: Generate and validate manifests
+        run: python scripts/winget.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-${{ github.ref_name }}
+          path: target/winget/
+          if-no-files-found: error
