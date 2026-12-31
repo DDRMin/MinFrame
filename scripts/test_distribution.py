@@ -390,8 +390,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--desktop", type=Path, help="Use a local audio/video clip and capture setup")
     parser.add_argument("--previous", type=Path, help="Reviewed previous installer")
+    parser.add_argument("--release", action="store_true", help="Require the complete reviewed release set")
     args = parser.parse_args()
     expected = {SETUP.name, PORTABLE.name, f"{NAME}-source.zip", "inventory.json"}
+    if args.release:
+        from release_guard import approve, check_native_source
+        approve()
+        check_native_source(DIST / "libmpv-source.zip")
+        require({p.name for p in DIST.iterdir()} == expected | {"libmpv-source.zip", "SHA256SUMS.txt"},
+                "Unexpected release contents")
     if (DIST / "libmpv-source.zip").exists():
         expected.add("libmpv-source.zip")
     for line in (DIST / "SHA256SUMS.txt").read_text().splitlines():

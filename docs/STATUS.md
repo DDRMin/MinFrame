@@ -1,5 +1,9 @@
 # MinFrame 0.1.1-dev · Phases 4 and 5
 
+## Release preparation · 2026-12-31
+
+[Release report and owner checklist](RELEASE-READINESS.md) · [native producer logs](NATIVE-AUDIT.md#producer-logs-recovered-on-2026-12-31). SDK redistribution and application publication remain blocked. Development version unchanged. The latest private package passed checksum, notice, architecture and preview WinGet validation. Local build checks passed with 68 Rust tests, one ignored interactive test, and 16 Python tests. Offline workflow simulation passed. No live installation, playback or HDR qualification in this review. GitHub CI at 94f026a skipped packaging, setup and WinGet. Rehearse the reviewed version on main before any protected tag.
+
 ## Click or drop to open media
 
 The [start screen](UI-ARCHITECTURE.md#start-screen) centers the logo, name and prompt below the caption. The background opens a single native file and folder picker. Picks and drops show a [ripple](ANIMATIONS.md) until playback starts. Motion restrictions keep the loading screen static.

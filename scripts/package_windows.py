@@ -120,6 +120,9 @@ def prepare(work, fetch):
     url = os.getenv("MINFRAME_SDK_URL")
     if (fetch and not path.exists() or os.getenv("GITHUB_ACTIONS") == "true") and url != SDK_URL:
         raise ValueError("Set MINFRAME_SDK_URL to the approved SDK release asset. See docs/RELEASE.md")
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        from release_guard import sdk_review
+        sdk_review()
     archive = obtain(path, url, VERIFY["ARCHIVE"], fetch)
     sdk = work / "sdk"
     with zipfile.ZipFile(archive) as z:

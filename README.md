@@ -8,7 +8,7 @@ This development build plays one or more local files sequentially in a Win32 win
 
 ## License and distribution
 
-MinFrame is free software. You may use, modify and redistribute the original application code under [GPL-3.0-or-later](LICENSE), without warranty. [Listed original artwork](ARTWORK.md) is dedicated under CC0-1.0 to the extent DDRMin controls the rights. Third-party works keep their [own terms](THIRD_PARTY_NOTICES.md).
+MinFrame is free software. You may use, modify and redistribute the original application code, including commercially, under [GPL-3.0-or-later](LICENSE), without warranty. [Listed original artwork](ARTWORK.md) is dedicated under CC0-1.0 to the extent DDRMin controls the rights. Third-party works keep their [own terms](THIRD_PARTY_NOTICES.md).
 
 **Keep the current SDK, installer and portable binaries local.** The [native audit](docs/NATIVE-AUDIT.md) has open source and linkage questions. You can build the application without the SDK. See [using a locally modified engine](docs/LIBRARY-REPLACEMENT.md) for compatible DLLs.
 

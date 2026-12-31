@@ -35,7 +35,10 @@ jobs:
         run: python -m unittest discover -s scripts -p "test_*.py"
       - name: Report missing SDK mirror
         if: vars.MINFRAME_SDK_URL == ''
-        run: Write-Warning 'SDK mirror unavailable. Package, install and WinGet checks skipped. Release remains blocked.'
+        run: |
+          $message = 'SDK mirror unavailable. Package, install and WinGet checks skipped. Release remains blocked.'
+          Write-Warning $message
+          $message >> $env:GITHUB_STEP_SUMMARY
       - name: Verify dependencies and package
         if: vars.MINFRAME_SDK_URL != ''
         env:

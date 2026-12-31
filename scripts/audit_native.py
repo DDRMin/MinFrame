@@ -103,7 +103,12 @@ def image(data, dll, details, kit):
             for m in t:
                 if not m.isfile():
                     continue
-                if m.name.endswith(".a"):
+                if m.name.startswith("opt/ffbuild/share/java/") and m.name.endswith(".jar"):
+                    name = Path(m.name).name
+                    if sha(t.extractfile(m).read()) != data["members"].get(name):
+                        raise ValueError(f"Unmatched Java archive {name}")
+                    data.setdefault("jar_matches_in_verified_prefix", []).append(name)
+                elif m.name.endswith(".a"):
                     blob = t.extractfile(m).read()
                     hits = set(re.findall(rb"[ -~]{32,}", blob)) & strings
                     name = Path(m.name).name
@@ -117,6 +122,93 @@ def image(data, dll, details, kit):
     for name, hits in observed.items():
         libraries[name]["unique_within_prefix"] = sum(frequency[h] == 1 for h in hits)
     data["static_archives_in_prefix_not_proof_of_linkage"] = libraries
+
+
+def producer_logs(data, kit):
+    # Keep raw logs private. Parse only selected fields from the preserved bytes.
+    jobs = {
+        "161172173701": "ad063322c615861fec0fd90b2b8a213be7aa50cf09c2794994442f60d362fe48",
+        "161145535831": "55df53bab183c08b5ffaafd9c646b57ab23654f5dbc485258ca1ed64062b5005",
+        "161120683861": "edb037474b825f68dc364fc21622bfe4dff998fb34a82c285d1f3115cec1ed91",
+    }
+    logs = {}
+    for job, pin in jobs.items():
+        raw = checked(EVIDENCE / (job + ".txt"), pin).read_text(encoding="utf8")
+        logs[job] = re.sub(r"(?m)^\d{4}-\d\d-\d\dT[\d:.]+Z ", "", raw)
+    mpv = logs.pop("161172173701")
+    if ("SHA256 digest of uploaded artifact is " + data["sdk_sha256"] not in mpv or
+            "Digest: sha256:" + data["oci_index"] not in mpv or "Linking target libmpv-2.dll" not in mpv):
+        raise ValueError("Missing producer identity")
+    recipes = {}
+    for job, log in logs.items():
+        revision = re.search(r'"github_workflow_sha": "([a-f0-9]{40})"', log)[1]
+        if '"containerimage.digest": "sha256:' + data["amd64_manifest"] + '"' not in log:
+            raise ValueError(f"Wrong FFmpeg-Builds manifest for {job}")
+        recipe = BACKUP / "sources" / f"FFmpeg-Builds-{revision[:7]}.tar.gz"
+        stages = sorted(set(re.findall(r"RUN --mount=src=(scripts.d/[^,]+)", log)))
+        with tarfile.open(recipe) as archive:
+            if archive.pax_headers["comment"] != revision:
+                raise ValueError("Recipe mismatch")
+            paths = {m.name.split("/", 1)[-1] for m in archive if m.isfile()}
+            if not set(stages).issubset(paths):
+                raise ValueError("Missing build stage")
+        recipes[job] = dict(revision=revision, sha256=digest(recipe), stages=stages)
+        kit.write(recipe, "recipes/" + recipe.name, compress_type=zipfile.ZIP_STORED)
+        if any(x["commit"] not in log for x in data["candidate_only_32b91ae_not_attested"].values()):
+            raise ValueError("Recipe reference missing from log")
+
+    def table(heading):
+        return sorted(mpv.split(heading + ":\n", 1)[1].split("\n\n", 1)[0].split())
+
+    sub = mpv.split("##[group]Building subrandr")[1].split("##[group]Building cppwinrt")[0]
+    compiled = {f"{name}-{version}" for name, version in re.findall(r"Compiling ([\w-]+) v([\w.+-]+)", sub)}
+    locked = {x["crate"] for x in data["subrandr_lock_inputs"]}
+    data["producer_logs"] = dict(
+        job_sha256=jobs, image_recipes=recipes,
+        mpv_objects=sorted(re.findall(r"Compiling C(?:\+\+)? object libmpv-2\.dll\.p/([\w.+-]+)", mpv)),
+        mpv_features=re.search(r"Message: List of enabled features: (.+)", mpv)[1].split(),
+        ffmpeg_external=table("External libraries"),
+        ffmpeg_hw=table("External libraries providing hardware acceleration"),
+        subrandr_registry_compiled=sorted(compiled & locked),
+        subrandr_other_compiled=sorted(compiled - locked),
+    )
+
+
+def supplemental_inputs(data):
+    # Preserve alternate branches and build-only inputs separately from the binary claim.
+    directory = BACKUP / "recovery"
+    records = {}
+    for receipt in sorted(directory.glob("*.json")):
+        name = receipt.stem
+        record = json.loads(receipt.read_bytes())
+        archive = checked(receipt.with_suffix(".tar.gz"), record["sha256"])
+        texts = []
+        with tarfile.open(archive) as t:
+            if t.pax_headers.get("comment") != record["revision"]:
+                raise ValueError(f"Wrong additional input {name}")
+            for m in t:
+                if not m.isfile():
+                    continue
+                rel = m.name.removeprefix(name + "/")
+                if not re.fullmatch(r"(?i)(?:LICEN[CS]ES/)?(?:licen[cs]e|copying|notice|patents|copyright)[^/]*"
+                                    r"|LICENSES/[\w.-]+\.txt", rel):
+                    continue
+                if ".." in rel or "\\" in rel or ":" in rel or m.size > 300000:
+                    raise ValueError("Unexpected notice path or size")
+                notice(f"candidate/{name}/{rel}.txt", t.extractfile(m).read())
+                texts.append(rel)
+        record["notice_inputs"] = texts
+        records[name] = record
+    lame = directory / "lame-svn-7175.zip"
+    if lame.exists():
+        with zipfile.ZipFile(lame) as z:
+            if z.testzip() or "lame/libmp3lame/lame.c" not in z.namelist():
+                raise ValueError("Damaged LAME snapshot")
+            notice("candidate/lame/COPYING.txt", z.read("lame/COPYING"))
+            records["lame"] = dict(repo="https://svn.code.sf.net/p/lame/svn/trunk/lame",
+                                   revision="7175", files=len(z.namelist()), sha256=digest(lame),
+                                   notice_inputs=["COPYING"])
+    data["supplemental_candidate_inputs"] = records
 
 
 def sources(data, kit):
@@ -248,6 +340,8 @@ if __name__ == "__main__":
         image(data, dll, details, kit)
         sources(data, kit)
         candidates(data)
+        producer_logs(data, kit)
+        supplemental_inputs(data)
         REPORT.write_bytes((json.dumps(data, indent=2) + "\n").encode())
         kit.write(REPORT, REPORT.name)
         for p in sorted(NOTICES.rglob("*")):

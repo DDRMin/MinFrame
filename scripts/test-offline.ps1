@@ -17,7 +17,13 @@ $version = (Get-Content -LiteralPath "$folder\inventory.json" -Raw | ConvertFrom
 if ($version -cnotmatch '^\d+\.\d+\.\d+(-[a-z]+(\.\d+)?)?$') { throw 'Invalid version' }
 $name = "MinFrame-$version-windows-x64"
 $sums = Get-Content -LiteralPath "$folder\SHA256SUMS.txt"
-foreach ($file in "$name-setup.exe","$name-portable.zip","$name-source.zip",'inventory.json') {
+$files = @("$name-setup.exe","$name-portable.zip","$name-source.zip",'inventory.json')
+$inventory = Get-Content -LiteralPath "$folder\inventory.json" -Raw | ConvertFrom-Json
+if ($inventory.sdk_review -eq 'approved' -or (Test-Path -LiteralPath "$folder\libmpv-source.zip")) {
+    $files += 'libmpv-source.zip'
+}
+if ($sums.Count -ne $files.Count) { throw 'Unexpected checksums' }
+foreach ($file in $files) {
     $digest = (Get-FileHash -LiteralPath "$folder\$file").Hash.ToLowerInvariant()
     if ($sums -cnotcontains "$digest  $file") { throw "Checksum failure for $file" }
 }
@@ -36,6 +42,9 @@ try {
     if ((Get-ItemProperty -LiteralPath $key).InstallLocation -ne $install) { throw 'Wrong location' }
     if (!(Test-Path -LiteralPath $start)) { throw 'Start shortcut missing' }
     foreach ($path in $portable,$install) {
+        foreach ($notice in 'LICENSE','LICENSES.zip','NOTICE.txt','ARTWORK.md','THIRD_PARTY_NOTICES.md','LIBRARY-REPLACEMENT.md') {
+            if (!(Get-Item -LiteralPath "$path\$notice").Length) { throw "Empty notice $notice" }
+        }
         Invoke-DistributionTest "$path\minframe.exe" ('--smoke -- "' + $clipPath + '"')
     }
     if (!(Test-Path -LiteralPath "$portable\Data")) { throw 'Portable mode missing' }

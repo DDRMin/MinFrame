@@ -1,5 +1,9 @@
 # Dependencies and release gate
 
+## Native evidence update · 2026-12-31
+
+The [producer log review](NATIVE-AUDIT.md#producer-logs-recovered-on-2026-12-31) now connects the SDK to the amd64 image build, both BD-J archives and the logged FFmpeg configuration. Source and relinking review remains open. The SDK pins, runtime policy and installed components are unchanged. See the [qualification and GitHub checklist](RELEASE-READINESS.md).
+
 ## Packaging review · 2026-12-30
 
 [ADR 006](decisions/006-windows-packaging.md) and the [release guide](RELEASE.md) govern local packages. The original optimized player imported VCRUNTIME140.dll. After static CRT linkage, dumpbin listed only allowlisted Windows imports and API sets for the player, DLL, both Rust hosts and both NSIS workers. The only bundled non-system DLL is still libmpv-2.dll. This verifies the direct import closure of these specific files. Dynamic driver loads, any delay-loaded feature on a clean image, CRT redistribution terms and compiler ISA flags require separate review.

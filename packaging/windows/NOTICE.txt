@@ -1,6 +1,8 @@
 MinFrame by DDRMin
 
 Local evaluation build. MinFrame application code is GPL-3.0-or-later.
+You may use, modify and redistribute the original code under the GPL,
+including commercially. Third-party components retain their own terms.
 See LICENSE and ARTWORK.md (CC0-1.0 for listed original artwork).
 The SDK redistribution audit is incomplete. Keep binaries local.
 
