@@ -1,5 +1,9 @@
 # Playback measurements
 
+## Private native comparison
+
+See [r1 measurements](SDK-QUALIFICATION.md#paired-playback) and [repeat procedure](SDK-QUALIFICATION.md#recheck-on-the-radeon-and-oled). The A/B script creates fresh target/sdk-ab-* directories. It verifies the player and libraries, uses isolated preferences and removes its temporary user approval. Run the desktop suite separately. Reject invalid PDH counter percentages. Keep player drop counts distinct from ETW visibility and physical display behavior.
+
 ## Start screen
 
 With the staged release and synthetic `target/media/avc.mkv`, run `python scripts/ui_start.py` on an interactive Windows desktop. It uses an isolated player profile, checks the filename and loading order, and exercises the native dialog, cancellation, [file and folder drop messages](https://learn.microsoft.com/en-us/windows/win32/shell/wm-dropfiles) and retry after an empty folder. This is a functional check. Measure ripple pacing separately on slow loads. The restart log's `open_ms` excludes selection and folder traversal.

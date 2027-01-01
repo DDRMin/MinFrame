@@ -1,5 +1,9 @@
 # Local audit · 2026-12-27
 
+## Private SDK trial · 2027-01-01
+
+The [native build](../scripts/sdk/BUILD.md) used x64 VS 18.13.2, MSVC 14.52.37025, Windows SDK 10.0.28000.0, Python 3.15.3, CMake 4.3.1-msvc1, Ninja 1.13.2, LLVM 22.1.8, NASM 3.02 and Meson 1.13.1. The last three were unpacked locally after verification. The [evidence report](SDK-QUALIFICATION.md) records disk use, playback conditions and limitations. The application still uses Rust 1.101.0 x86_64-pc-windows-msvc.
+
 ## Distribution tools · 2026-12-30
 
 For the [license audit](NATIVE-AUDIT.md) use Python 3.11+, the matching Rust toolchain with rust-docs, and `cargo fetch --locked` to cache all registry archives, including dependencies outside the Windows build. Only the native x64 MSVC target is built. The private SDK backup is in the ignored native tree alongside the investigation inputs.

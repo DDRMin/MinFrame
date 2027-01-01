@@ -1,5 +1,9 @@
 # Dependencies and release gate
 
+## Independent private build · 2027-01-01
+
+The [SDK input lock](../scripts/sdk/sources.json) applies only to the [private Windows x64 trial](SDK-QUALIFICATION.md). No change to the original approved runtime identity. The locked build uses native Clang/LLD, mpv 5338090df and FFmpeg 9.0.3 with GPL and nonfree disabled. Keep its incomplete source kit, archive and pin set separate. The Windows SDK shcore.lib import of GetDpiForMonitor accounts for the specific additional scaling API set in the package audit.
+
 ## Native evidence update · 2026-12-31
 
 The [producer log review](NATIVE-AUDIT.md#producer-logs-recovered-on-2026-12-31) now connects the SDK to the amd64 image build, both BD-J archives and the logged FFmpeg configuration. Source and relinking review remains open. The SDK pins, runtime policy and installed components are unchanged. See the [qualification and GitHub checklist](RELEASE-READINESS.md).

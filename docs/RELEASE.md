@@ -1,5 +1,7 @@
 # MinFrame Windows release guide
 
+For the replacement SDK use the [private trial and owner procedure](SDK-QUALIFICATION.md). The original URL and backup references in this guide describe the existing application pins only. Neither SDK is authorized for publication.
+
 **Keep current binaries local.** See the [current findings and owner checklist](RELEASE-READINESS.md). Original code is [GPL-3.0-or-later](../LICENSE). No public release, WinGet submission or redistribution approval exists. See [review requirements](DEPENDENCIES.md), [architecture](decisions/006-windows-packaging.md) and the [qualification record](STATUS.md). Build Windows 11 x64 on native AMD64 with the MSVC target.
 
 ## Build both packages

@@ -14,7 +14,7 @@ import zipfile
 from prepare import CACHE, HERE, PINS, digest, location, verify
 
 sys.path.insert(0, str(HERE.parent))
-from package_windows import VERIFY, audit, dumpbin
+from package_windows import VERIFY, audit, dumpbin, output, pe
 
 OUT = Path("out")
 FF = OUT / "subprojects/ffmpeg"
@@ -162,7 +162,37 @@ def notices(name):
         yield from sorted((root / "src").glob("*.[ch]"))
 
 
-def source_bundle(dest, sdk_hash):
+def import_library(dll, dump):
+    """Build a client import library for the shipped basename, without loading it."""
+    exports = output(dump, "/nologo", "/exports", dll)
+    names = sorted(re.findall(r"^\s*\d+\s+[A-F0-9]+\s+[A-F0-9]+\s+(mpv_\w+)\s*$", exports, re.M))
+    if len(set(names)) != 54 or len(names) != 54 or "mpv_client_api_version" not in names:
+        raise ValueError("Review client API exports")
+    folder = OUT / ("client-" + dll.parent.name)
+    folder.mkdir()
+    definition = folder / "mpv.def"
+    definition.write_text(f"LIBRARY {dll.name}\nEXPORTS\n" + "\n".join(names) + "\n", encoding="ascii")
+    probe = folder / "client.c"
+    probe.write_text("#include <mpv/client.h>\nint main(void) { return "
+                     "mpv_client_api_version() != MPV_CLIENT_API_VERSION; }\n", encoding="ascii")
+    lib = dump.with_name("lib.exe")
+    cl = dump.with_name("cl.exe")
+    with (folder / "client.log").open("xb") as log:
+        for tool in (lib, cl, dump):
+            log.write(f"{digest(tool)}  {tool}\n".encode())
+        log.flush()
+        for command in ([lib, "/nologo", "/def:mpv.def", "/machine:x64", "/out:mpv.lib"],
+                        [cl, "/nologo", "/MT", "/I../../mpv/include", "client.c", "mpv.lib"]):
+            subprocess.run(command, cwd=folder, stdout=log, stderr=subprocess.STDOUT, check=True)
+        pe(folder / "client.exe")
+        imports = output(dump, "/nologo", "/imports", folder / "client.exe")
+        log.write(imports.encode())
+        if not re.search(r"^\s*libmpv-2\.dll\s*$", imports, re.M) or "mpv_client_api_version" not in imports:
+            raise ValueError("Wrong client import library")
+    return folder
+
+
+def source_bundle(dest, sdk_hash, client):
     """Retain the original archives and the exact build glue. No CRT objects."""
     files = {}
     with zipfile.ZipFile(dest / "libmpv-source.zip", "x", zipfile.ZIP_DEFLATED) as archive:
@@ -186,6 +216,8 @@ def source_bundle(dest, sdk_hash):
             add(path, "build/scripts/" + path.relative_to(HERE.parent).as_posix())
         for name in ("Cargo.toml", "crates/mpv-backend/src/ffi.rs", "LICENSE"):
             add(HERE.parents[1] / name, "build/" + name)
+        for name in ("client.c", "mpv.def", "client.log"):
+            add(client / name, "evidence/client/" + name)
         for name in ("tools.log", "configure.log", "shaders.log", "lua.log", "build.log",
                      "mpv/subprojects/luajit/src/library.bat", "out/mpv-2.dll.rsp",
                      "mpv/meson.build", "shaderc/third_party/CMakeLists.txt",
@@ -214,7 +246,9 @@ def collect(dest):
     dest.mkdir()
     dll = dest / "libmpv-2.dll"
     shutil.copyfile(DLL, dll)
-    info = audit(dll, dumpbin())
+    dump = dumpbin()
+    info = audit(dll, dump)
+    client = import_library(dll, dump)
     write_json(dest / "link-inputs.json", links)
     write_json(dest / "map-sources.json", map_sources())
     components = [dict(type="library", name=k, version=v["revision"],
@@ -227,7 +261,7 @@ def collect(dest):
     sdk = dest / "libmpv.zip"
     with zipfile.ZipFile(sdk, "x", zipfile.ZIP_DEFLATED) as z:
         z.write(dll, dll.name)
-        z.write(OUT / "mpv.lib", "lib/mpv.lib")
+        z.write(client / "mpv.lib", "lib/mpv.lib")
         z.write("mpv/LICENSE.LGPL", "LICENSE.LGPL")
         for h in sorted(Path("mpv/include/mpv").glob("*.h")):
             z.write(h, "include/mpv/" + h.name)
@@ -238,7 +272,7 @@ def collect(dest):
     write_json(dest / "sdk-audit.json", dict(status="blocked", sdk_sha256=digest(sdk),
                members=members, image=info, sources=PINS, map_sha256=digest(OUT / "mpv.map"),
                lld_repro_sha256=digest(OUT / "mpv-link.tar")))
-    source_bundle(dest, digest(sdk))
+    source_bundle(dest, digest(sdk), client)
     with zipfile.ZipFile(dest / "libmpv-source.zip") as z:
         pins = json.loads(z.read("SOURCES.json"))["files"]
         docs = {"BUILD.md", "NOTICES.md", "RELINK.md", "SOURCES.json"}

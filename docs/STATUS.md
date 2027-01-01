@@ -1,5 +1,11 @@
 # MinFrame 0.1.1-dev · Phases 4 and 5
 
+## Private native SDK trial · 2027-01-01
+
+[Qualification, exact hashes, blockers and owner actions](SDK-QUALIFICATION.md) · [ADR 009](decisions/009-native-sdk.md). Historical recovery ended without establishing corresponding source. Preserve the private reference and runtime pins. A separate x64 MSVC ABI build, clean rebuild, modified-object relink and playback, and local candidate installer and portable tests succeeded. Both builds showed substantial composed-flip losses in ETW despite no reported long-clip player drops. HDR was off. Keep the SDK and app private pending source, licensing, security, CPU baseline, feature, presentation, OLED and release review.
+
+68 regular Rust tests, separate accessibility tests on both builds, 24 Python tests, build and PE checks, four per-user distribution runs including real local version upgrades, WinGet preview validation and offline release checks passed. No new hosted run. GitHub still reported administrator bypass enabled. The publication job now requires confirmation that it is disabled.
+
 ## Release preparation · 2026-12-31
 
 [Release report and owner checklist](RELEASE-READINESS.md) · [native producer logs](NATIVE-AUDIT.md#producer-logs-recovered-on-2026-12-31). SDK redistribution and application publication remain blocked. Development version unchanged. The latest private package passed checksum, notice, architecture and preview WinGet validation. Local build checks passed with 68 Rust tests, one ignored interactive test, and 16 Python tests. Offline workflow simulation passed. No live installation, playback or HDR qualification in this review. GitHub CI at 94f026a skipped packaging, setup and WinGet. Rehearse the reviewed version on main before any protected tag.

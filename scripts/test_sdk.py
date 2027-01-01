@@ -56,6 +56,24 @@ class CandidateTests(TestCase):
             with self.assertRaisesRegex(ValueError, "Unreviewed dependency"):
                 package.audit(Path("dummy.dll"), "dumpbin")
 
+    def test_client_library_rejects_changed_export_set(self):
+        with patch.object(collect, "output", return_value="1 0 00001234 mpv_client_api_version\n"):
+            with self.assertRaisesRegex(ValueError, "Review client API exports"):
+                collect.import_library(Path("libmpv-2.dll"), Path("dumpbin.exe"))
+
+    def test_client_library_rejects_original_meson_name(self):
+        exports = "1 0 00001234 mpv_client_api_version\n" + "".join(
+            f"{i} 1 00001235 mpv_test_{i}\n" for i in range(2, 55))
+        imports = "    mpv-2.dll\n    1 mpv_client_api_version\n"
+        with TemporaryDirectory() as tmp, patch.object(collect, "OUT", Path(tmp)), \
+                patch.object(collect, "output", side_effect=[exports, imports]), \
+                patch.object(collect, "digest"), patch.object(collect, "pe"), \
+                patch.object(collect.subprocess, "run"):
+            with self.assertRaisesRegex(ValueError, "Wrong client import library"):
+                collect.import_library(Path("private/libmpv-2.dll"), Path("dumpbin.exe"))
+            definition = (Path(tmp) / "client-private/mpv.def").read_text()
+            self.assertTrue(definition.startswith("LIBRARY libmpv-2.dll\nEXPORTS\n"))
+
     def test_manual_check_has_no_publish_path(self):
         data = (package.ROOT / ".github/workflows/sdk-check.yml").read_text()
         self.assertIn("on: workflow_dispatch", data)

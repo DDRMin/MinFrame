@@ -1,5 +1,7 @@
 # MinFrame Windows release readiness · 2026-12-31
 
+**Historical reference.** Use the [2027-01-01 owner checks](SDK-QUALIFICATION.md#owner-checks-now) for the current repository findings and replacement SDK. Do not follow the old SDK upload or variable examples below. The historical archive remains a private fallback.
+
 **Distribution is blocked.** The current version is `0.1.1-dev`. The proposed `v0.1.1-beta.1` has no tag or release. Keep the SDK and packages private, including when sharing with friends. No approval has been granted for a native mirror or application release.
 
 ## What changed
