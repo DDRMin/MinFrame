@@ -50,6 +50,30 @@ class CandidateTests(TestCase):
             with self.assertRaises(ValueError):
                 collect.check_flags("clang " + flag)
 
+    def test_non_gpl_configuration_still_checks_actual_link(self):
+        collect.check_filter_objects("libavfilter:libavfilter_vf_removegrain.c.obj")
+        for symbol in ("ff_qp_table_extract", "ff_perlin_get", "ff_perlin_init",
+                       "libavfilter:libavfilter_perlin.c.obj", "libavfilter_qp_table.c.obj",
+                       "libavfilter_x86_vf_removegrain.asm.obj", "libavcodec_x86_flac_dsp_gpl.asm.obj"):
+            with self.subTest(symbol), self.assertRaisesRegex(ValueError, "Unexpected FFmpeg"):
+                collect.check_filter_objects(symbol)
+
+    def test_notice_screen(self):
+        for header in (b"GNU General Public License", b"GNU General Public\n * License",
+                       b"GNU General\n; Public License", b"SPDX-License-Identifier: GPL-2.0-or-later"):
+            self.assertTrue(collect.ffmpeg_gpl_notice(header))
+        self.assertFalse(collect.ffmpeg_gpl_notice(b"GNU Lesser General Public License"))
+        self.assertFalse(collect.ffmpeg_gpl_notice(b"SPDX-License-Identifier: LGPL-3.0-or-later"))
+
+    def test_evidence_paths(self):
+        data = (rb'D:\work\checkout\out D:\\work\\checkout\\out D$:/work/checkout/out '
+                rb'mpv-link/D/work/checkout/out C:/Users/test/bin')
+        clean = collect.redact_paths(data, "D:/work/checkout", "C:/Users/test")
+        self.assertEqual(clean.count(b"CHECKOUT"), 4)
+        self.assertIn(b"PROFILE/bin", clean)
+        self.assertNotIn(b"work", clean)
+        self.assertNotIn(b"Users", clean)
+
     def test_library_import_scope(self):
         with patch.object(package, "pe"), patch.object(package, "output") as out:
             out.return_value = "    api-ms-win-shcore-scaling-l1-1-2.dll\n"

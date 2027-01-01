@@ -1,5 +1,7 @@
 # Native dependency audit for 5338090df
 
+See [r2 review](SDK-R2.md) for the FFmpeg helper findings. The original private reference, r1 trial and r2 build have different identities. Never apply one review or its benchmark numbers to a different binary.
+
 **2027-01-01 disposition.** Stop recovery of the old SDK absent decisive new evidence. Archive and producer identities matched again. No reliable equivalent of a complete link and source inventory emerged. Keep the evidence below for the private fallback. [ADR 009](decisions/009-native-sdk.md) and [the independent r1 trial](SDK-QUALIFICATION.md) document the new strategy and its separate release blockers.
 
 **Result — blocked for both the SDK mirror and combined binaries.** This is an engineering evidence record. It cannot establish rights for unidentified code. An upstream filename, a hash match or a public application repository cannot supply missing source or license grants.

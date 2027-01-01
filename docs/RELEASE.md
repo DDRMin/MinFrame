@@ -1,5 +1,7 @@
 # MinFrame Windows release guide
 
+The [r2 preflight](SDK-R2.md) supersedes the proposed r1 SDK release. The approved scope of the HDR and VM skips is limited to the first beta with the exact reviewed r2 DLL. Preserve all other review and publication controls.
+
 For the replacement SDK use the [private trial and owner procedure](SDK-QUALIFICATION.md). The original URL and backup references in this guide describe the existing application pins only. Neither SDK is authorized for publication.
 
 **Keep current binaries local.** See the [current findings and owner checklist](RELEASE-READINESS.md). Original code is [GPL-3.0-or-later](../LICENSE). No public release, WinGet submission or redistribution approval exists. See [review requirements](DEPENDENCIES.md), [architecture](decisions/006-windows-packaging.md) and the [qualification record](STATUS.md). Build Windows 11 x64 on native AMD64 with the MSVC target.

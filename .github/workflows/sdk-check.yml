@@ -16,5 +16,5 @@ jobs:
         run: |
           if ((Get-PSDrive -Name (Get-Location).Drive.Name).Free -lt 8GB) { throw 'Insufficient free space' }
           ./scripts/build-sdk.ps1 -Fetch -Jobs 3
-          Get-Content native/sdk-r1/private/SHA256SUMS.txt
+          Get-Content native/sdk-r2/private/SHA256SUMS.txt
           'Compile check only. No artifacts retained or approved.' >> $env:GITHUB_STEP_SUMMARY

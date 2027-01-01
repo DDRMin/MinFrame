@@ -1,7 +1,7 @@
 # Private x64 MSVC ABI candidate only. No application staging or publication.
 [CmdletBinding()]
 param(
-    [ValidatePattern('^[a-zA-Z][a-zA-Z0-9-]{0,15}$')][string]$BuildId='sdk-r1',
+    [ValidatePattern('^[a-zA-Z][a-zA-Z0-9-]{0,15}$')][string]$BuildId='sdk-r2',
     [ValidateRange(1,16)][int]$Jobs=6,
     [switch]$Fetch
 )

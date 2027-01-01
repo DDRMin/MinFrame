@@ -1,5 +1,7 @@
 # Private Windows x64 SDK qualification · 2026-12-31 to 2027-01-01
 
+**Withdrawn from release consideration.** A subsequent [r2 review](SDK-R2.md) found a mismatch between the FFmpeg license string and two linked files. Retain this record as historical evidence only. Do not use the r1 tag or upload procedure. The owner has skipped physical HDR and clean Windows VM tests for the first beta.
+
 **Hold distribution and adoption.** Keep MinFrame at 0.1.1-dev. The working application, official packaging inputs and runtime trust pins still use the preserved private development reference. No review file, publication, repository change on GitHub or version tag was authorized. The installer and portable described here are local trials only.
 
 ## Selection and evidence

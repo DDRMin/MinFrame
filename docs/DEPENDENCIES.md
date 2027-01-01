@@ -1,5 +1,9 @@
 # Dependencies and release gate
 
+## r2 filter and assembly selection
+
+[Release preflight](SDK-R2.md) records GPL notices that the r1 configure string missed. Do not distribute r1. The updated native build checks both the input dependency list and final map and preserves the 22 existing snapshot hashes.
+
 ## Independent private build · 2027-01-01
 
 The [SDK input lock](../scripts/sdk/sources.json) applies only to the [private Windows x64 trial](SDK-QUALIFICATION.md). No change to the original approved runtime identity. The locked build uses native Clang/LLD, mpv 5338090df and FFmpeg 9.0.3 with GPL and nonfree disabled. Keep its incomplete source kit, archive and pin set separate. The Windows SDK shcore.lib import of GetDpiForMonitor accounts for the specific additional scaling API set in the package audit.

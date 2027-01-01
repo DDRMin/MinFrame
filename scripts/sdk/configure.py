@@ -12,6 +12,7 @@ OPTIONS = """
 -Dd3d11=enabled -Dd3d-hwaccel=enabled -Dwasapi=enabled -Dwin32-threads=enabled
 -Dlcms2=enabled -Dzlib=enabled -Dshaderc=enabled -Dspirv-cross=enabled
 -Dffmpeg:gpl=disabled -Dffmpeg:nonfree=disabled -Dffmpeg:version3=enabled
+-Dffmpeg:codecview_filter=disabled -Dffmpeg:perlin_filter=disabled
 -Dffmpeg:programs=disabled -Dffmpeg:tests=disabled -Dffmpeg:d3d11va=enabled
 -Dffmpeg:libdav1d=enabled -Dffmpeg:zlib=enabled -Dffmpeg:x86asm=enabled
 -Dlibplacebo:demos=false -Dlibplacebo:lcms=enabled -Dlibplacebo:shaderc=enabled
@@ -59,6 +60,17 @@ LIBRARIES = {
 
 
 def integrate():
+    # Match the upstream x86 Makefile CONFIG_GPL guards. The locked Meson
+    # port otherwise compiles these assembly files even in a non-GPL build.
+    for library, before, after in [
+        ("libavcodec", "files('flacencdsp_init.c','flac_dsp_gpl.asm')", "files('flacencdsp_init.c')"),
+        ("libavfilter", "  'removegrain_filter' : files('vf_removegrain.asm','vf_removegrain_init.c'),\n", ""),
+    ]:
+        recipe = Path("mpv/subprojects/ffmpeg") / library / "x86/meson.build"
+        text = recipe.read_text()
+        if text.count(before) != 1:
+            raise ValueError(f"Review GPL guards in {recipe}")
+        recipe.write_text(text.replace(before, after), newline="\n")
     for name, (version, stems) in LIBRARIES.items():
         directory = Path('mpv/subprojects') / name
         if name == 'libpng':

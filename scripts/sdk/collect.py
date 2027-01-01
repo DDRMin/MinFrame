@@ -52,11 +52,13 @@ def configuration():
                   ["CONFIG_DIRECTWRITE", "CONFIG_UNIBREAK", "CONFIG_ASM"])
     flags = ["D3D11VA", "VERSION3", "LIBDAV1D", "RUNTIME_CPUDETECT", "ZLIB",
              "H264_DECODER", "HEVC_DECODER", "LIBDAV1D_DECODER", "VP9_DECODER", "AAC_DECODER",
-             "ASS_DECODER", "SUBRIP_DECODER", "MATROSKA_DEMUXER", "MOV_DEMUXER", "PNG_ENCODER"]
+             "ASS_DECODER", "SUBRIP_DECODER", "MATROSKA_DEMUXER", "MOV_DEMUXER", "PNG_ENCODER",
+             "FLAC_DECODER", "FLAC_ENCODER", "REMOVEGRAIN_FILTER"]
     flags += [f"{codec}_D3D11VA2_HWACCEL" for codec in ("H264", "HEVC", "AV1", "VP9")]
     ff = require_flags([FF / "config.h", FF / "config_components.h"],
                        ["ARCH_X86_64", "HAVE_X86ASM"] + ["CONFIG_" + n for n in flags],
-                       ["CONFIG_GPL", "CONFIG_NONFREE", "CONFIG_LIBX264", "CONFIG_LIBX265", "CONFIG_LIBFDK_AAC"])
+                       ["CONFIG_GPL", "CONFIG_NONFREE", "CONFIG_LIBX264", "CONFIG_LIBX265",
+                        "CONFIG_LIBFDK_AAC", "CONFIG_CODECVIEW_FILTER", "CONFIG_PERLIN_FILTER"])
     if '#define FFMPEG_LICENSE "LGPL version 3 or later"' not in ff:
         raise ValueError("Unexpected FFmpeg license")
     if digest(Path("mpv/include/mpv/client.h")) != VERIFY["PINS"]["include/mpv/client.h"]:
@@ -77,6 +79,56 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf8")
 
 
+def check_filter_objects(symbols):
+    # Both helpers in this snapshot carry GPL notices despite CONFIG_GPL=0.
+    for name in ("libavfilter_qp_table.c", "libavfilter_perlin.c", "libavfilter_vf_codecview.c",
+                 "libavfilter_vsrc_perlin.c", "libavfilter_x86_vf_removegrain.asm",
+                 "libavcodec_x86_flac_dsp_gpl.asm"):
+        if f"{name}.obj" in symbols:
+            raise ValueError(f"Unexpected FFmpeg object {name}")
+    if re.search(r"\bff_(qp_table_extract|perlin_init|perlin_get)\b", symbols):
+        raise ValueError("Unexpected FFmpeg filter symbol")
+
+
+def ffmpeg_gpl_notice(header):
+    # Include wrapped C comments and NASM comment prefixes. This is a
+    # conservative screen for review, not a general license classifier.
+    text = re.sub(rb"\s+[;*/#]+\s+", b" ", header)
+    return bool(re.search(rb"GNU\s+General\s+Public\s+License|SPDX-License-Identifier:\s*GPL-",
+                          text, re.I))
+
+
+def ffmpeg_inputs(sources):
+    """Compare Ninja dependencies and map candidates with the verified snapshot."""
+    prefix = "mpv/subprojects/ffmpeg/"
+    mapped = {p[len(prefix):] for row in sources.values() for p in row.get("candidates", [])
+              if p.startswith(prefix)}
+    deps = subprocess.check_output(["ninja", "-C", OUT, "-t", "deps"]).decode(errors="replace")
+    used = set(mapped)
+    for line in deps.splitlines():
+        path = line.strip().replace("\\", "/")
+        if line.startswith(" ") and prefix in path:
+            used.add(path.split(prefix, 1)[1])
+    if not mapped or "libavcodec/avcodec.h" not in used:
+        raise ValueError("Incomplete FFmpeg build dependency records")
+    files = {}
+    with tarfile.open(CACHE / "ffmpeg.tar.gz") as archive:
+        for member in archive:
+            if not member.isfile():
+                continue
+            name = member.name.split("/", 1)[1]
+            if name not in used:
+                continue
+            with archive.extractfile(member) as stream:
+                data = stream.read()
+            if ffmpeg_gpl_notice(data[:8192]):
+                raise ValueError(f"Review FFmpeg GPL notice in {name}")
+            files[name] = dict(sha256=hashlib.sha256(data).hexdigest(), in_map=name in mapped)
+    if used != files.keys():
+        raise ValueError(f"Unmatched FFmpeg input: {sorted(used - files.keys())[:5]}")
+    return files
+
+
 def inventory_link():
     members = {}
     with tarfile.open(OUT / "mpv-link.tar") as link:
@@ -93,6 +145,7 @@ def inventory_link():
     if sorted(archives) != sorted(ARCHIVES):
         raise ValueError(f"Review link inputs, including duplicates: {set(archives) ^ ARCHIVES}")
     symbols = (OUT / "mpv.map").read_text(encoding="utf8", errors="replace")
+    check_filter_objects(symbols)
     for codec in ("av1", "h264", "hevc", "vp9"):
         if f"ff_{codec}_d3d11va2_hwaccel " not in symbols:
             raise ValueError(f"Missing {codec} D3D11VA2 symbol in map")
@@ -192,6 +245,16 @@ def import_library(dll, dump):
     return folder
 
 
+def redact_paths(data, checkout, home):
+    """Replace local roots in text evidence only, retaining original private logs."""
+    for root, label in ((checkout, b"CHECKOUT"), (home, b"PROFILE")):
+        path = str(root).replace("\\", "/").encode()
+        for value in (path, path.replace(b"/", b"\\"), path.replace(b"/", b"\\\\"),
+                      path.replace(b":", b"$:"), path.replace(b":", b"")):
+            data = re.sub(re.escape(value), label, data, flags=re.I)
+    return data
+
+
 def source_bundle(dest, sdk_hash, client):
     """Retain the original archives and the exact build glue. No CRT objects."""
     files = {}
@@ -199,8 +262,13 @@ def source_bundle(dest, sdk_hash, client):
         def add(path, name):
             if name in files:
                 raise ValueError(name)
-            files[name] = digest(path)
-            archive.write(path, name)
+            if name.startswith("evidence/"):
+                data = redact_paths(path.read_bytes(), HERE.parents[1], Path.home())
+                files[name] = hashlib.sha256(data).hexdigest()
+                archive.writestr(name, data)
+            else:
+                files[name] = digest(path)
+                archive.write(path, name)
 
         for name in PINS:
             add(CACHE / (name + ".tar.gz"), "sources/" + name + ".tar.gz")
@@ -228,7 +296,8 @@ def source_bundle(dest, sdk_hash, client):
             add(Path(name), "evidence/" + name)
         for path in sorted(Path("iterations").glob("*.log")):
             add(path, "evidence/" + path.as_posix())
-        for name in ("sbom.cdx.json", "link-inputs.json", "map-sources.json", "sdk-audit.json"):
+        for name in ("sbom.cdx.json", "link-inputs.json", "map-sources.json", "ffmpeg-inputs.json",
+                     "sdk-audit.json"):
             add(dest / name, "evidence/" + name)
         for name in ("BUILD.md", "RELINK.md", "NOTICES.md"):
             archive.write(HERE / name, name)
@@ -250,7 +319,9 @@ def collect(dest):
     info = audit(dll, dump)
     client = import_library(dll, dump)
     write_json(dest / "link-inputs.json", links)
-    write_json(dest / "map-sources.json", map_sources())
+    sources = map_sources()
+    write_json(dest / "map-sources.json", sources)
+    write_json(dest / "ffmpeg-inputs.json", ffmpeg_inputs(sources))
     components = [dict(type="library", name=k, version=v["revision"],
                        scope="excluded" if k in ("jinja", "markupsafe") else "required",
                        hashes=[dict(alg="SHA-256", content=v["sha256"])],

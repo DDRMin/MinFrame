@@ -1,5 +1,9 @@
 # MinFrame 0.1.1-dev · Phases 4 and 5
 
+## Release requested · 2027-01-01
+
+Physical HDR correctness and clean Windows VM qualification are skipped at DDRMin's request. See [r2 release preflight](SDK-R2.md). The r1 DLL and its installer and portable are withdrawn from consideration because two linked FFmpeg helpers carry GPL notices despite the LGPL configuration label. Preserve r1 privately. The public release still requires the reviewed native inputs and working GitHub protections.
+
 ## Private native SDK trial · 2027-01-01
 
 [Qualification, exact hashes, blockers and owner actions](SDK-QUALIFICATION.md) · [ADR 009](decisions/009-native-sdk.md). Historical recovery ended without establishing corresponding source. Preserve the private reference and runtime pins. A separate x64 MSVC ABI build, clean rebuild, modified-object relink and playback, and local candidate installer and portable tests succeeded. Both builds showed substantial composed-flip losses in ETW despite no reported long-clip player drops. HDR was off. Keep the SDK and app private pending source, licensing, security, CPU baseline, feature, presentation, OLED and release review.

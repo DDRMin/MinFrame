@@ -13,6 +13,27 @@ import stage_sdk_release as staging
 
 
 class ReleaseTests(TestCase):
+    def test_owner_skip_is_limited_to_the_reviewed_first_beta(self):
+        record = dict(reviewer="DDRMin", offline_vm="skipped", physical_hdr="skipped",
+                      local_install_and_upgrade=True, redistribution=True, playback=True,
+                      source_and_relinking=True, isa_baseline=True)
+        with patch.object(guard, "VERSION", "0.1.1-beta.1"), \
+                patch.dict(guard.VERIFY["PINS"], {"libmpv-2.dll": guard.BETA_DLL}):
+            with patch("builtins.print") as report:
+                guard.check_qualification(record, guard.BETA_NOTICE)
+                report.assert_called_once_with(guard.BETA_NOTICE)
+            for key in record:
+                with self.subTest(key), self.assertRaises(SystemExit):
+                    guard.check_qualification({**record, key: False}, guard.BETA_NOTICE)
+            with self.assertRaises(SystemExit):
+                guard.check_qualification(record, "")
+            with patch.dict(guard.VERIFY["PINS"], {"libmpv-2.dll": "other"}), self.assertRaises(SystemExit):
+                guard.check_qualification(record, guard.BETA_NOTICE)
+            for version in ("0.1.1", "0.1.1-dev", "0.1.1-beta.2", "0.2.0-beta.1"):
+                with patch.object(guard, "VERSION", version), self.assertRaises(SystemExit):
+                    guard.check_qualification(record, guard.BETA_NOTICE)
+        guard.check_qualification({**record, "offline_vm": True}, "")
+
     def test_missing_review_blocks(self):
         with TemporaryDirectory() as tmp, patch.object(guard, "ASSETS", Path(tmp)):
             with self.assertRaisesRegex(SystemExit, "Redistribution blocked"):

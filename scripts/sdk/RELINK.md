@@ -3,7 +3,7 @@
 For an automated local test run the following in a fresh shell after the original build. This uses the retained private LLD reproduction archive, which includes toolchain files and is excluded from the source kit.
 
 ```powershell
-. ./scripts/sdk/env.ps1 native/sdk-r1
+. ./scripts/sdk/env.ps1 native/sdk-r2
 python ../../scripts/sdk/relink.py
 ```
 
@@ -12,7 +12,7 @@ The test checks the original archive and DLL, extracts and verifies each input i
 For source-only modification, reproduce the original build using BUILD.md with a new BuildId. Preserve the original tree. In the second directory change the desired source after verified extraction. For example, edit the return text in mpv/subprojects/zlib/zutil.c in zlibVersion while retaining the first digit. Record a patch and mark changes. The Meson command below recompiles changed objects and relinks the DLL. Keep existing security options, architecture and the libmpv C ABI.
 
 ```powershell
-. ./scripts/sdk/env.ps1 native/sdk-r1
+. ./scripts/sdk/env.ps1 native/sdk-r2
 ninja -C out -d keeprsp -v mpv-2.dll
 Get-FileHash out/mpv-2.dll
 ```

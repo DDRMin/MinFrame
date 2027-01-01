@@ -110,6 +110,26 @@ def check_sdk(path):
     check_native_source(path.with_name("libmpv-source.zip"))
 
 
+# The owner waived two environment tests for the first beta only. Never
+# represent a waiver as a passing test, or apply it to a different DLL.
+BETA_DLL = "bc2bd6489ac7fdaa8dbea2313cdecee743cf2df1f05598ae678d3abcc5a649d1"
+BETA_NOTICE = "Physical HDR and clean Windows VM qualification were skipped for this beta."
+
+
+def check_qualification(record, notice):
+    for field in ("redistribution", "source_and_relinking", "isa_baseline", "playback"):
+        if record.get(field) is not True:
+            raise SystemExit(f"Unresolved release check {field}")
+    if record.get("offline_vm") is True:
+        return
+    if not (VERSION == "0.1.1-beta.1" and record.get("reviewer") == "DDRMin"
+            and VERIFY["PINS"]["libmpv-2.dll"] == BETA_DLL
+            and record.get("offline_vm") == "skipped" and record.get("physical_hdr") == "skipped"
+            and record.get("local_install_and_upgrade") is True and BETA_NOTICE in notice):
+        raise SystemExit("Unresolved release check offline_vm")
+    print(BETA_NOTICE)
+
+
 def approve():
     path = ASSETS / "approval.json"
     if not path.is_file():
@@ -130,10 +150,8 @@ def approve():
     for field, expected in pins.items():
         if record.get(field) != expected:
             raise SystemExit(f"Distribution review missing or stale for {field}")
-    for field in ("redistribution", "source_and_relinking", "isa_baseline", "offline_vm", "playback"):
-        if record.get(field) is not True:
-            raise SystemExit(f"Unresolved release check {field}")
     notice = (ASSETS / "NOTICE.txt").read_text(encoding="utf8")
+    check_qualification(record, notice)
     if "Local evaluation build" in notice:
         raise SystemExit("Replace development notices before distribution")
     for required in (f"https://github.com/DDRMin/MinFrame/releases/tag/v{VERSION}",
