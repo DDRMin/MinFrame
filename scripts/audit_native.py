@@ -15,7 +15,8 @@ from license_audit import BACKUP, LICENSES, crates
 from package_windows import ASSETS, VERIFY, checked, digest
 
 EVIDENCE = BACKUP / "evidence"
-REPORT = ASSETS / "sdk-audit.json"
+REPORT = ASSETS / "sdk-reference-audit.json"
+REFERENCE_ARCHIVE = "a59064a3426502267a8da1e02f70b9f1b87fd57497a18de928dd367e9edd4194"
 NOTICES = LICENSES / "native"
 
 # Triage leads only. Multiple licenses, exceptions and bundled code require file review.
@@ -57,7 +58,7 @@ def notice(name, data):
 
 
 def sdk():
-    with zipfile.ZipFile(checked(BACKUP / "libmpv.zip", VERIFY["ARCHIVE"])) as z:
+    with zipfile.ZipFile(checked(BACKUP / "libmpv.zip", REFERENCE_ARCHIVE)) as z:
         entries = {name: sha(z.read(name)) for name in z.namelist()}
         for name in entries:
             if name.endswith(".h"):
@@ -72,7 +73,7 @@ def sdk():
     for line in details.split("### Packages")[1].split("```")[1].strip().splitlines():
         name, version = line.split(maxsplit=1)
         pkgs[name] = dict(version=version, candidate=INDEX.get(name, "unknown"))
-    data = dict(status="blocked", sdk_sha256=VERIFY["ARCHIVE"], members=entries,
+    data = dict(status="blocked", sdk_sha256=REFERENCE_ARCHIVE, members=entries,
                 checkouts=commits, archive_pins=pins, build_inputs_only=pkgs)
     for project, pattern in [("mpv", rb"-Dbuildtype=release [ -~]+"),
                              ("ffmpeg", rb"--prefix=/opt/ffbuild --pkg-config[ -~]+")]:
@@ -266,7 +267,7 @@ def jar_evidence(archive):
     notice("candidate/libbluray/java-headers.txt", b"\n\n".join(
         "\n".join(names).encode() + b"\n" + h for h, names in headers.items()))
     report = {"candidate_files_without_header": missing}
-    with zipfile.ZipFile(checked(BACKUP / "libmpv.zip", VERIFY["ARCHIVE"])) as sdk_zip:
+    with zipfile.ZipFile(checked(BACKUP / "libmpv.zip", REFERENCE_ARCHIVE)) as sdk_zip:
         for path in sdk_zip.namelist():
             if not path.endswith(".jar"):
                 continue

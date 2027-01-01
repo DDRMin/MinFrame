@@ -1,9 +1,9 @@
 param(
     [ValidateSet('release','debug')][string]$Mode = 'release',
-    [string]$Dll = "$PSScriptRoot\..\target\audit\mpv\libmpv-2.dll"
+    [string]$Dll = "$PSScriptRoot\..\native\sdk-mpv-5338090df-msvc-r2\mpv\libmpv-2.dll"
 )
 $ErrorActionPreference = 'Stop'
-$expected = 'E09A64BEA72838A051E621794E38B049434094981396A6B305A8B745634F2C33'
+$expected = 'BC2BD6489AC7FDAA8DBEA2313CDECEE743CF2DF1F05598AE678D3ABCC5A649D1'
 $bin = "$PSScriptRoot\..\target\x86_64-pc-windows-msvc\$Mode"
 & "$PSScriptRoot\check-x64.ps1" -Path "$bin\minframe.exe"
 & "$PSScriptRoot\check-x64.ps1" -Path $Dll -Dll

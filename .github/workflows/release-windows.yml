@@ -125,6 +125,9 @@ jobs:
           $flags = @()
           if ($tag.Contains('-')) { $flags += '--prerelease' }
           $files = $assets | ForEach-Object { "dist/$_" }
+          if ($tag -ceq 'v0.1.1-beta.1') {
+            $flags += @('--notes', 'Windows 11 x64. Choose setup.exe for installation or extract the portable ZIP and run minframe.exe. Both include licenses and third-party notices. The two source ZIPs include the application and native library sources. Physical HDR and clean Windows VM qualification were skipped for this beta.')
+          }
           gh release create $tag --repo $env:GITHUB_REPOSITORY --verify-tag --draft --title "MinFrame $version" --generate-notes @flags @files dist/SHA256SUMS.txt
           if ($LASTEXITCODE) { throw 'Draft creation failed' }
           $id = gh release view $tag --repo $env:GITHUB_REPOSITORY --json databaseId --jq .databaseId

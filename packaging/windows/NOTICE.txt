@@ -1,10 +1,10 @@
 MinFrame by DDRMin
 
-Local evaluation build. MinFrame application code is GPL-3.0-or-later.
+MinFrame 0.1.1-beta.1 for Windows x64. MinFrame application code is GPL-3.0-or-later.
 You may use, modify and redistribute the original code under the GPL,
 including commercially. Third-party components retain their own terms.
 See LICENSE and ARTWORK.md (CC0-1.0 for listed original artwork).
-The SDK redistribution audit is incomplete. Keep binaries local.
+Physical HDR and clean Windows VM qualification were skipped for this beta.
 
 MinFrame uses libmpv, FFmpeg, libass, libplacebo and other components.
 See THIRD_PARTY_NOTICES.md, LICENSES.zip, LICENSE.LGPL, sdk-audit.json,
@@ -14,9 +14,13 @@ LIBRARY-REPLACEMENT.md.
 
 mpv source revision 5338090dfa2481ae6097ec998b514516c5bd3f7c
 https://github.com/mpv-player/mpv
-FFmpeg source revision a37b4b5101bc0900e54d1d017bc31b345572cec7
-https://github.com/FFmpeg/FFmpeg
+FFmpeg 9.0.3 (LGPL v3 or later), Meson port 7bf528d53d51e54ffa1682d5e0655b53cceea8f5
+https://gitlab.freedesktop.org/gstreamer/meson-ports/ffmpeg
 
-These references do not constitute a corresponding-source offer.
-Complete linked component notices and relinking materials are pending.
+Download corresponding source at no charge from
+https://github.com/DDRMin/MinFrame/releases/tag/v0.1.1-beta.1
+MinFrame-0.1.1-beta.1-windows-x64-source.zip includes the application,
+setup scripts, Cargo dependency sources and license notices.
+libmpv-source.zip includes the native sources, build scripts and
+instructions for modifying and relinking the library (RELINK.md).
 The installer uses NSIS with zlib compression.

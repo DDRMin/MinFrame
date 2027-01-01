@@ -110,14 +110,12 @@ def audit(path, dump):
     return dict(file=path.name, sha256=digest(path), imports=imports, machine="AMD64 PE32+")
 
 
-SDK_URL = "https://github.com/DDRMin/MinFrame/releases/download/sdk-mpv-5338090df/libmpv.zip"
+SDK_DIR = VERIFY["AUDIT"]
+SDK_URL = "https://github.com/DDRMin/MinFrame/releases/download/sdk-mpv-5338090df-msvc-r2/libmpv.zip"
 
 
 def prepare(work, fetch):
-    from license_audit import BACKUP
-    path = TARGET / "audit/libmpv.zip"
-    if not path.exists() and (BACKUP / "libmpv.zip").exists():
-        path = BACKUP / "libmpv.zip"
+    path = SDK_DIR / "libmpv.zip"
     url = os.getenv("MINFRAME_SDK_URL")
     if (fetch and not path.exists() or os.getenv("GITHUB_ACTIONS") == "true") and url != SDK_URL:
         raise ValueError("Set MINFRAME_SDK_URL to the approved SDK release asset. See docs/RELEASE.md")
@@ -234,7 +232,7 @@ def package(work, dest, args):
     files = [setup, portable, source, report]
     if args.release:
         from release_guard import check_native_source, sdk_review
-        native = obtain(ROOT / "native/sdk-mpv-5338090df/libmpv-source.zip",
+        native = obtain(SDK_DIR / "libmpv-source.zip",
                         SDK_URL.replace("libmpv.zip", "libmpv-source.zip"), sdk_review(), args.fetch)
         check_native_source(native)
         files.append(dest / native.name)

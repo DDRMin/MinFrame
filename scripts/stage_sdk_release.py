@@ -4,7 +4,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from license_audit import BACKUP
+from package_windows import SDK_DIR as BACKUP
 from package_windows import ASSETS, digest
 from release_guard import SOURCE_DOCS, check_sdk
 

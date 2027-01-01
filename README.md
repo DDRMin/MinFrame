@@ -4,19 +4,21 @@
 
 Native Windows 11 x64 media player by DDRMin · 0.1.1-beta.1
 
-This development build plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback.
+This beta plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback.
 
 ## License and distribution
 
 MinFrame is free software. You may use, modify and redistribute the original application code, including commercially, under [GPL-3.0-or-later](LICENSE), without warranty. [Listed original artwork](ARTWORK.md) is dedicated under CC0-1.0 to the extent DDRMin controls the rights. Third-party works keep their [own terms](THIRD_PARTY_NOTICES.md).
 
-**Keep the current SDK, installer and portable binaries local.** The [native audit](docs/NATIVE-AUDIT.md) has open source and linkage questions. You can build the application without the SDK. See [using a locally modified engine](docs/LIBRARY-REPLACEMENT.md) for compatible DLLs.
+Download the Windows 11 x64 installer or portable ZIP from [MinFrame 0.1.1-beta.1](https://github.com/DDRMin/MinFrame/releases/tag/v0.1.1-beta.1). Each includes the playback engine, licenses and notices. See [using a locally modified engine](docs/LIBRARY-REPLACEMENT.md) for compatible DLLs.
+
+Physical HDR and clean Windows VM qualification were skipped for this beta.
 
 For the offline installer for one or all users, portable ZIP, checksums, WinGet manifests and release workflows see the [Windows release guide](docs/RELEASE.md).
 
 ## Run from this workspace
 
-Use PowerShell from the project root with stable Rust MSVC x64, MSVC Build Tools and the Windows SDK available.
+Follow the [SDK r2 instructions](docs/DEPENDENCIES.md) before staging. Use PowerShell from the project root with stable Rust MSVC x64, MSVC Build Tools and the Windows SDK available.
 
 ```powershell
 .\scripts\environment.ps1

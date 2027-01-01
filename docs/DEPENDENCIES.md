@@ -1,5 +1,19 @@
 # Dependencies and release gate
 
+## Windows x64 beta
+
+Use [SDK revision 2](https://github.com/DDRMin/MinFrame/releases/tag/sdk-mpv-5338090df-msvc-r2). The [reviewed manifest](../packaging/windows/sdk-audit.json) records each digest. Leave the historical target/audit and native/sdk-mpv-5338090df inputs untouched. From the project root use PowerShell to download and verify the SDK before staging.
+
+```powershell
+$dir = 'native/sdk-mpv-5338090df-msvc-r2'
+gh release download sdk-mpv-5338090df-msvc-r2 --repo DDRMin/MinFrame -D $dir -p libmpv.zip -p libmpv-source.zip
+python scripts/release_guard.py --sdk "$dir/libmpv.zip"
+if ($LASTEXITCODE) { throw 'SDK verification failed' }
+Expand-Archive -LiteralPath "$dir/libmpv.zip" -DestinationPath "$dir/mpv"
+```
+
+For packaging, use the [release guide](RELEASE.md). Older development records below apply to the reference SDK and pre-promotion trials only.
+
 ## r2 filter and assembly selection
 
 [Release preflight](SDK-R2.md) records GPL notices that the r1 configure string missed. Do not distribute r1. The updated native build checks both the input dependency list and final map and preserves the 22 existing snapshot hashes.
@@ -32,7 +46,7 @@ The Windows SDK x64 resource compiler embeds the [app icon](ASSETS.md) during th
 
 The Windows package now depends directly on the locked windows-core and windows-numerics packages for COM implementations and transforms. windows-rs features cover Direct2D, DirectWrite, DirectComposition, DWM, Windows.UI.ViewManagement, UI Automation and shell dialogs. The shared model enables TOML serialization. No change to the playback engine, native redistribution set or ISA baseline. [System font and icon inventory](ASSETS.md).
 
-## Development pin
+## Historical development pin
 
 The upstream `git-release` package identifies a development snapshot from run `52123054167`, built from commit `5338090dfa2481ae6097ec998b514516c5bd3f7c`. The `-dev-g5338090df` suffix identifies the Git checkout, not a published stable 0.42.0 binary. Keep this exact reviewed build until a replacement passes the composition lifetime, output signalling, decoder and timing tests. The loader checks major API 2 and minor at least 7 as well as exact file identity. The validated runtime returned 2.7.
 
@@ -58,7 +72,7 @@ Phase 2 adds windows-rs feature bindings for display configuration, D3D11, proce
 
 Cargo.lock pins the Rust graph. windows supplies native bindings. serde and toml constrain profile data. sha2 verifies the reviewed image. The local Gyan FFmpeg build and FFprobe are only for test fixtures. No optional profiler or Python runtime is an application dependency.
 
-## Distribution is blocked pending review
+## Historical distribution blockers
 
 - [mpv copyright](https://github.com/mpv-player/mpv/blob/master/Copyright) describes GPLv2+ by default and an LGPL path excluding GPL-only sources. The build flag and asset label alone are insufficient evidence.
 - Check [FFmpeg's licensing guidance](https://ffmpeg.org/legal.html) for enabled libraries, GPL-only code, version 3 options and nonfree restrictions. A GPL build needs a compatible distribution strategy. Do not distribute nonredistributable builds.

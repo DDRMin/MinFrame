@@ -1,4 +1,8 @@
-# MinFrame 0.1.1-dev · Phases 4 and 5
+# MinFrame 0.1.1-beta.1
+
+## Windows x64 beta · 2027-01-01
+
+DDRMin authorized the public prerelease with [SDK r2](../packaging/windows/sdk-review.md). The public kit retains the tested native code and headers. The application now requires the r2 digest. The 28 Python tests, actionlint, 39-crate license check, AMD64 staging, release review bindings and SDK staging passed locally. The first hosted version build passed Rust checks but packaging rejected a placeholder SDK URL. Use the pinned r2 release asset after SDK publication. Physical HDR and clean Windows VM qualification were skipped for this beta. WinGet submission is deferred. Earlier entries describe development builds.
 
 ## Release requested · 2027-01-01
 

@@ -1,6 +1,6 @@
 # Windows release preflight · SDK r2
 
-DDRMin requested publication, skipping physical HDR correctness and clean Windows VM qualification. Both are recorded as **skipped**. The intended first prerelease remains v0.1.1-beta.1. The workspace stays at 0.1.1-dev until the other release conditions are met. No permission to change GitHub administration or submit WinGet manifests is implied.
+DDRMin requested publication, skipping physical HDR correctness and clean Windows VM qualification. Both are recorded as **skipped**. The workspace now targets v0.1.1-beta.1. The [SDK review](../packaging/windows/sdk-review.md) and [application review](../packaging/windows/review.md) supersede the historical preflight below. No permission to change GitHub administration or submit WinGet manifests is implied.
 
 ## Why r1 was withdrawn
 
@@ -14,7 +14,7 @@ The [integration script](../scripts/sdk/configure.py) removes those assembly inp
 
 [Collection](../scripts/sdk/collect.py) verifies the generated options and rejects the old helper names and symbols. It cross-references map candidates with Ninja dependencies, checks the source headers in the locked archive and records individual FFmpeg source digests. This is a targeted notice screen. It does not prove that all code, headers, third-party data and generated content have compatible terms. Preserve the raw local evidence separately. Packaged evidence uses placeholders for the checkout and user profile roots.
 
-## Review and publication
+## Historical preflight before promotion
 
 The SDK review must cover actual member and source hashes, relinking, notices and baseline CPU support. Confirm the toolchain entitlement under [Microsoft Build Tools 2026 terms](https://visualstudio.microsoft.com/license-terms/vs2026-ga-diagnostic-buildtools/). The local installation reports Build Tools 2026. That inventory alone cannot establish the applicable license. The [deployment guidance](https://learn.microsoft.com/en-us/cpp/windows/deployment-in-visual-cpp) distinguishes static runtime linkage from deploying separate DLLs. Keep the private LLD replay archive containing MSVC objects out of all releases. Consult the [redistribution list](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution) for any separately supplied Microsoft files.
 

@@ -1,6 +1,6 @@
 param(
     [ValidateSet('performance','balanced','battery-saver')][string]$ProfileName = 'balanced',
-    [string]$Dll = "$PSScriptRoot\..\target\audit\mpv\libmpv-2.dll",
+    [string]$Dll = "$PSScriptRoot\..\native\sdk-mpv-5338090df-msvc-r2\mpv\libmpv-2.dll",
     [switch]$VideoOnly
 )
 $ErrorActionPreference = 'Stop'

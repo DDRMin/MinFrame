@@ -14,7 +14,7 @@ use windows::{
     core::{HSTRING, PCSTR, PCWSTR, w},
 };
 
-const HASH: &str = "e09a64bea72838a051e621794e38b049434094981396a6b305a8b745634f2c33";
+const HASH: &str = "bc2bd6489ac7fdaa8dbea2313cdecee743cf2df1f05598ae678d3abcc5a649d1";
 
 fn dll_path(exe: &Path) -> Result<PathBuf, String> {
     Ok(exe

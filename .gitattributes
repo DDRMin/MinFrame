@@ -2,7 +2,7 @@ LICENSE -text -whitespace
 LICENSES/** -text -whitespace
 # The upstream Markdown title underline has seven equals signs.
 LICENSES/native/candidate/chromaprint/LICENSE.md.txt conflict-marker-size=12
-packaging/windows/sdk-audit.json text eol=lf
+packaging/windows/sdk-*audit.json text eol=lf
 ARTWORK.md text eol=lf
 THIRD_PARTY_NOTICES.md text eol=lf
 Cargo.lock text eol=lf
