@@ -1,0 +1,134 @@
+{
+  "mpv": {
+    "revision": "5338090dfa2481ae6097ec998b514516c5bd3f7c",
+    "sha256": "39c33e3ab32d237e2feed813ed0b17c62ab5e1f2a0fc783eeb3edd20570cd962",
+    "url": "https://codeload.github.com/mpv-player/mpv/tar.gz/5338090dfa2481ae6097ec998b514516c5bd3f7c",
+    "license_lead": "LGPL-2.1-or-later subset"
+  },
+  "shaderc": {
+    "revision": "3a6c74a0bd91523d55f9b7a134a5e87a353743c1",
+    "sha256": "ec97ca46cdd92c293f3bade86f6aba7600ae0eeca490e70baec8bc6f05b2c989",
+    "url": "https://codeload.github.com/google/shaderc/tar.gz/3a6c74a0bd91523d55f9b7a134a5e87a353743c1",
+    "license_lead": "Apache-2.0"
+  },
+  "spirv-cross": {
+    "revision": "41c2648c7d1d45b9c97922af2f6ad75e26802c29",
+    "sha256": "4048936f59eb4992a2a6bfbbd421b4a8b7797bc443e74827beb140168c9f0173",
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Cross/tar.gz/41c2648c7d1d45b9c97922af2f6ad75e26802c29",
+    "license_lead": "Apache-2.0"
+  },
+  "lcms2": {
+    "revision": "98220431139b5d71a9543fa8505e94846dc8fcdf",
+    "sha256": "09b9b9bed3cd3abde20fc1cbcd716aaa38b0813b5d7a17cd6cb1c73645e08a15",
+    "url": "https://codeload.github.com/mm2/Little-CMS/tar.gz/98220431139b5d71a9543fa8505e94846dc8fcdf",
+    "license_lead": "MIT"
+  },
+  "zlib": {
+    "revision": "3a4e51569cbdf19726935cd308e69d395d051935",
+    "sha256": "26e00dca289fe8faaf881c2103e28bd522b544e5de4f57c998ced27876d76c23",
+    "url": "https://codeload.github.com/madler/zlib/tar.gz/3a4e51569cbdf19726935cd308e69d395d051935",
+    "license_lead": "Zlib"
+  },
+  "freetype": {
+    "revision": "84255ea20269cfc0f92fd15cdfcd8afa1e7e9c8c",
+    "sha256": "2b490b94b962a6278c2ffdc64603cfb2b6edb6389b9259458afa4cdabf128486",
+    "url": "https://codeload.github.com/freetype/freetype/tar.gz/84255ea20269cfc0f92fd15cdfcd8afa1e7e9c8c",
+    "license_lead": "FTL"
+  },
+  "fribidi": {
+    "revision": "15393e4937aa95bcf865d92143735746aeb654fa",
+    "sha256": "3e8c03cf8182ff3570a3696c7efd3c456f1fcf288a509b588abe67fc2ff4f630",
+    "url": "https://codeload.github.com/fribidi/fribidi/tar.gz/15393e4937aa95bcf865d92143735746aeb654fa",
+    "license_lead": "LGPL-2.1-or-later"
+  },
+  "harfbuzz": {
+    "revision": "8b91135df759d0a43ae1774ca9a9f4d2e07eb7fd",
+    "sha256": "322a479c9ce254955256524865de0eb325faafeb7010b1edbf910de69337e51c",
+    "url": "https://codeload.github.com/harfbuzz/harfbuzz/tar.gz/8b91135df759d0a43ae1774ca9a9f4d2e07eb7fd",
+    "license_lead": "MIT"
+  },
+  "dav1d": {
+    "revision": "5d6387559f488f5f5216b8d057a917979c768e2b",
+    "sha256": "243b9d1f7b5c9e1b39ef9226283d20376e361e9ad4a40e4613576398778f7853",
+    "url": "https://codeload.github.com/videolan/dav1d/tar.gz/5d6387559f488f5f5216b8d057a917979c768e2b",
+    "license_lead": "BSD-2-Clause"
+  },
+  "libass": {
+    "revision": "cd8fce77b7d7886cee431d8a8b168779df518596",
+    "sha256": "c5465735430c52524f53a61ff33243fc9291d1e22cde5564de61cbe2dc845e79",
+    "url": "https://codeload.github.com/libass/libass/tar.gz/cd8fce77b7d7886cee431d8a8b168779df518596",
+    "license_lead": "ISC"
+  },
+  "libplacebo": {
+    "revision": "aaafef9d3f42daadb89511a04a83f6355443abae",
+    "sha256": "6cfb35dd92d858b721158ccc081c12c1d03fcc4b14b3e3f85184aa70ac8397f4",
+    "url": "https://codeload.github.com/haasn/libplacebo/tar.gz/aaafef9d3f42daadb89511a04a83f6355443abae",
+    "license_lead": "LGPL-2.1-or-later"
+  },
+  "libunibreak": {
+    "revision": "9266fa15190eb2017476e6315b5176143a8f80b3",
+    "sha256": "d42cf6678a1958d8d46b796e383c80070022e7d9148c42d9b473086c70f29a38",
+    "url": "https://codeload.github.com/adah1972/libunibreak/tar.gz/9266fa15190eb2017476e6315b5176143a8f80b3",
+    "license_lead": "Zlib"
+  },
+  "libpng": {
+    "revision": "cd08bc1a156bbea2a981977936c7405d985a06f6",
+    "sha256": "00f64afd2f5da6a17ca3760252f795d9dd10be36e3ef96f17dd5549202b27557",
+    "url": "https://codeload.github.com/glennrp/libpng/tar.gz/cd08bc1a156bbea2a981977936c7405d985a06f6",
+    "license_lead": "libpng-2.0"
+  },
+  "ffmpeg": {
+    "revision": "7bf528d53d51e54ffa1682d5e0655b53cceea8f5",
+    "sha256": "fd3cf1d6b454eb456e82321ce6f78b76326237e1fc4bf08aebe4cef1f0651a8c",
+    "url": "https://gitlab.freedesktop.org/gstreamer/meson-ports/ffmpeg/-/archive/7bf528d53d51e54ffa1682d5e0655b53cceea8f5/ffmpeg-7bf528d53d51e54ffa1682d5e0655b53cceea8f5.tar.gz",
+    "license_lead": "LGPL-3.0-or-later subset"
+  },
+  "SPIRV-Headers": {
+    "revision": "ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e",
+    "sha256": "afe2249c7e7245a5081d7f44f35abbbba72b3fb81d4fae12ed66fa620e5f50de",
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/ce4f29cd5a7b810166292fcf2bb0f7fb9918c60e",
+    "license_lead": "MIT"
+  },
+  "SPIRV-Tools": {
+    "revision": "893d515ff6a15780e0e08702984e839fe3833ddc",
+    "sha256": "f0ca942f325a99e17e02b769b5632b4868bb40c892f27bf7e596c3670b593044",
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/893d515ff6a15780e0e08702984e839fe3833ddc",
+    "license_lead": "Apache-2.0"
+  },
+  "glslang": {
+    "revision": "09a3ada069909a4d14d9a52567fff79a36237400",
+    "sha256": "f63246bf1587a7a473079465af5c97784ed278e165f94f1406bda38b86a7d902",
+    "url": "https://codeload.github.com/KhronosGroup/glslang/tar.gz/09a3ada069909a4d14d9a52567fff79a36237400",
+    "license_lead": "BSD family and other notices"
+  },
+  "fast_float": {
+    "revision": "97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+    "sha256": "2b132274539286e41f37857cac22aa8441d21bd86d55de825a3342b149f66801",
+    "url": "https://codeload.github.com/fastfloat/fast_float/tar.gz/97b54ca9e75f5303507699d27c6b4f4efe4641a1",
+    "license_lead": "MIT"
+  },
+  "Vulkan-Headers": {
+    "revision": "74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+    "sha256": "75967a8288ff16044a86d1af462b96d2e75c435937efb75f2bb4102ab0382f29",
+    "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/74d8a6cb930c68ef617b202c3ff3c59d919e086b",
+    "license_lead": "Apache-2.0 OR MIT"
+  },
+  "jinja": {
+    "revision": "15206881c006c79667fe5154fe80c01c65410679",
+    "sha256": "b88a20dcc2e34072fcf4159325bc6c34cd4b29a81a8b83d15d2f28ba561da296",
+    "url": "https://codeload.github.com/pallets/jinja/tar.gz/15206881c006c79667fe5154fe80c01c65410679",
+    "license_lead": "BSD-3-Clause"
+  },
+  "markupsafe": {
+    "revision": "297fc8e356e6836a62087949245d09a28e9f1b13",
+    "sha256": "da7c010c9c81a66ac73036558c1fcb6212b50482f43211cd1254035b94f82414",
+    "url": "https://codeload.github.com/pallets/markupsafe/tar.gz/297fc8e356e6836a62087949245d09a28e9f1b13",
+    "license_lead": "BSD-3-Clause"
+  },
+  "luajit": {
+    "revision": "b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
+    "sha256": "f3d3ac2702e8fac5e7db30d8ac8092e5180113f769d6f5ae0ac88d1f79c2ae9e",
+    "url": "https://codeload.github.com/LuaJIT/LuaJIT/tar.gz/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180",
+    "license_lead": "MIT"
+  }
+}

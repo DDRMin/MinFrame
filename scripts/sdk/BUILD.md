@@ -1,0 +1,17 @@
+# Windows x64 libmpv SDK candidate
+
+Private engineering kit for mpv 5338090dfa2481ae6097ec998b514516c5bd3f7c, SDK revision 1. Never publish this kit. The archive carries INCOMPLETE.txt until a separate review establishes source, licensing, relinking, baseline and playback qualification. SHA-256 checks establish identity only. Independent reproducibility is untested.
+
+Use Windows 11 x64, PowerShell 7, VS 18 Build Tools x64 C++ with the Windows SDK and Visual Studio CMake and Ninja components, Git, 7-Zip x64 and native Python 3.12+ with pip. The local toolchain was MSVC 14.52.37025, SDK 10.0.28000.0, CMake 4.3.1-msvc1, Ninja 1.13.2, Python 3.15.3 and 7-Zip 26.06. The downloader pins LLVM 22.1.8, NASM 3.02 and Meson 1.13.1. Use a short trusted local path, a clean environment and at least 8 GiB free for one build including scratch space. Use a fresh shell for each build. No administrator rights or global package installation needed after prerequisites.
+
+From the MinFrame checkout, fetch once, then disconnect and build. In a source kit start in build/ and copy the original sources/*.tar.gz into build/native/inputs instead of fetching them.
+
+```powershell
+pwsh -NoProfile -File scripts/download-sdk-tools.ps1
+python scripts/sdk/prepare.py --fetch
+pwsh -NoProfile -File scripts/build-sdk.ps1 -BuildId sdk-r1 -Jobs 6
+```
+
+The combined -Fetch switch is for clean runners. Missing snapshots or changed digests must fail. Recover exact bytes from the private cache if a hosting service recompresses an archive. Do not refresh the hashes just to get a build. Source archives include the upstream license and source headers. The Python integration writes Meson subproject files and builds mpv as a shared library with static dependencies. It leaves two documentation symlinks out of the Windows checkout. LuaJIT uses its static MSVC build through library creation, with generated sources retained. The shaderc fix resolves the glslang installation switch at configure time as in mpv CI. No standalone player, installer or SDK publication step runs.
+
+Inspect native/sdk-r1/*.log, sc/, cross/, out/meson-logs, generated headers, compile_commands.json, mpv-2.dll.rsp and out/mpv.map. out/mpv-link.tar contains local toolchain libraries and paths. Keep it private. The private/ directory holds the candidate DLL, SDK, source kit, input SBOM, linker inventory and checksums. SDK archive names use libmpv-2.dll for the existing C ABI. Verify all members before any test. Review the dependency and license attribution separately. The release guard must reject this kit.

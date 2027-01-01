@@ -2,13 +2,23 @@
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string[]]$Cases=@('avc60','hevc60','av160','pq60','widevfr','portrait'),
     [ValidateRange(1,100)][int]$Cycles=1,
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='stress'
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='stress',
+    [string]$TrialDirectory
 )
 $ErrorActionPreference='Stop'
 Push-Location "$PSScriptRoot\.."
 try {
-    $base=New-Item -ItemType Directory -Force target/phase3
     $exe='target\x86_64-pc-windows-msvc\release\minframe.exe'
+    if ($TrialDirectory) {
+        $base=Get-Item -LiteralPath $TrialDirectory
+        $trial=Join-Path $base.FullName 'minframe.exe'
+        if ((Get-FileHash -LiteralPath $trial).Hash -ne (Get-FileHash -LiteralPath $exe).Hash) {
+            throw 'Trial player differs from the release build'
+        }
+        $exe=$trial
+    } else {
+        $base=New-Item -ItemType Directory -Force target/phase3
+    }
     & "$PSScriptRoot\check-x64.ps1" $exe
     $log="$base\$Label.log"
     $csv="$base\$Label.csv"

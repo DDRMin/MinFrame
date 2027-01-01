@@ -32,6 +32,7 @@ NSIS_FILES = {
     "COPYING": "53582b3def0f21a168cc872450db1652e5afbb4b692700aabb4fe20e1459134c",
 }
 SYSTEM = set("""advapi32 avicap32 avrt bcrypt bcryptprimitives cfgmgr32 comctl32 combase
+api-ms-win-shcore-scaling-l1-1-1
 comdlg32 crypt32 d2d1 d3d11 dcomp dwmapi dwrite dxgi gdi32 imm32 iphlpapi kernel32
 ncrypt normaliz ntdll ole32 oleaut32 opengl32 rpcrt4 secur32 setupapi shcore shell32
 shlwapi uiautomationcore user32 userenv usp10 uxtheme version windowscodecs winmm

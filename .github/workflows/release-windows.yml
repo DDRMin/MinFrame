@@ -166,6 +166,18 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           if ($env:AUTHORIZED_TAG -cne $tag -or $env:RELEASE_ID -notmatch '^\d+$') { throw 'Approval mismatch' }
           $api = "repos/$env:GITHUB_REPOSITORY"
+          $policy = gh api "$api/environments/windows-release" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $policy.can_admins_bypass -isnot [bool] -or
+              $policy.can_admins_bypass -or $policy.deployment_branch_policy.custom_branch_policies -ne $true) {
+            throw 'Cannot confirm deployment protection with administrator bypass disabled'
+          }
+          $rules = @($policy.protection_rules | Where-Object type -CEQ required_reviewers)
+          if ($rules.Count -ne 1 -or $rules[0].reviewers.Count -ne 1 -or
+              $rules[0].reviewers[0].type -cne 'User' -or
+              $rules[0].reviewers[0].reviewer.id -ne 141545447) { throw 'Unexpected required reviewer' }
+          $patterns = gh api "$api/environments/windows-release/deployment-branch-policies" | ConvertFrom-Json
+          if ($LASTEXITCODE -or $patterns.total_count -ne 1 -or $patterns.branch_policies[0].type -cne 'tag' -or
+              $patterns.branch_policies[0].name -cne 'v*') { throw 'Expected v* deployment tags only' }
           $reviews = gh api "$api/actions/runs/$env:GITHUB_RUN_ID/approvals" | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'Cannot verify deployment approval' }
           $approved = @($reviews | Where-Object {

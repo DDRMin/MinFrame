@@ -1,0 +1,68 @@
+"""Offline tests of the private SDK boundary. Never load a native library."""
+import hashlib
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+import package_windows as package
+
+sys.path.insert(0, str(Path(__file__).parent / "sdk"))
+import collect
+import prepare
+
+
+class CandidateTests(TestCase):
+    def test_inputs_are_pinned(self):
+        for name, pin in prepare.PINS.items():
+            with self.subTest(name):
+                self.assertRegex(pin["revision"], "^[0-9a-f]{40}$")
+                self.assertRegex(pin["sha256"], "^[0-9a-f]{64}$")
+                self.assertTrue(pin["url"].startswith("https://"))
+                self.assertIn(pin["revision"], pin["url"])
+                self.assertFalse(Path(prepare.location(name)).is_absolute())
+        self.assertIn("luajit", prepare.PINS)
+
+    def test_checksum_checked_before_unpacking(self):
+        with TemporaryDirectory() as tmp:
+            (Path(tmp) / "mpv.tar.gz").write_bytes(b"tampered")
+            with self.assertRaisesRegex(ValueError, "Wrong source digest"):
+                prepare.verify(Path(tmp))
+            with patch.object(prepare, "PINS", {"mpv": dict(sha256=hashlib.sha256(b"tampered").hexdigest())}):
+                with self.assertRaises(prepare.tarfile.ReadError):
+                    prepare.verify(Path(tmp))
+
+    def test_missing_or_ambiguous_macros_fail(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.h"
+            for text in ["", "#define VIDEO 0", "#define VIDEO 1\n#define VIDEO 0",
+                         "#define VIDEO 1\n#define NONFREE 1", "#define VIDEO 1"]:
+                path.write_text(text)
+                with self.assertRaises(ValueError):
+                    collect.require_flags([path], ["VIDEO"], ["NONFREE"])
+            path.write_text("#define VIDEO 1\n#define NONFREE 0\n")
+            collect.require_flags([path], ["VIDEO"], ["NONFREE"])
+
+    def test_architecture(self):
+        collect.check_flags('clang "-march=x86-64"')
+        for flag in ["-march=native", "-march=x86-64-v3", "-mavx2", "-msse4.2", "/arch:AVX512"]:
+            with self.assertRaises(ValueError):
+                collect.check_flags("clang " + flag)
+
+    def test_library_import_scope(self):
+        with patch.object(package, "pe"), patch.object(package, "output") as out:
+            out.return_value = "    api-ms-win-shcore-scaling-l1-1-2.dll\n"
+            with self.assertRaisesRegex(ValueError, "Unreviewed dependency"):
+                package.audit(Path("dummy.dll"), "dumpbin")
+
+    def test_manual_check_has_no_publish_path(self):
+        data = (package.ROOT / ".github/workflows/sdk-check.yml").read_text()
+        self.assertIn("on: workflow_dispatch", data)
+        self.assertIn("contents: read", data)
+        for text in ("write", "upload-artifact", "gh release", "windows-release", "release-windows.yml"):
+            self.assertNotIn(text, data)
+        release = (package.ROOT / ".github/workflows/release-windows.yml").read_text()
+        self.assertNotIn("build-sdk", release)
+        self.assertIn("can_admins_bypass", release)
+        self.assertIn("MINFRAME_SDK_URL", release)

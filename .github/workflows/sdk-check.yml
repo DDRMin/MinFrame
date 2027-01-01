@@ -1,0 +1,20 @@
+name: Native SDK compile check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'DDRMin/MinFrame' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and inspect privately on the ephemeral x64 runner
+        shell: pwsh
+        run: |
+          if ((Get-PSDrive -Name (Get-Location).Drive.Name).Free -lt 8GB) { throw 'Insufficient free space' }
+          ./scripts/build-sdk.ps1 -Fetch -Jobs 3
+          Get-Content native/sdk-r1/private/SHA256SUMS.txt
+          'Compile check only. No artifacts retained or approved.' >> $env:GITHUB_STEP_SUMMARY
