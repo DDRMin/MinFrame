@@ -86,7 +86,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "minframe"
-version = "0.1.1-dev"
+version = "0.1.1-beta.1"
 dependencies = [
  "mpv-backend",
  "player-core",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "minframe-setup"
-version = "0.1.1-dev"
+version = "0.1.1-beta.1"
 dependencies = [
  "sha2",
  "windows",
@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "mpv-backend"
-version = "0.1.1-dev"
+version = "0.1.1-beta.1"
 dependencies = [
  "player-core",
  "sha2",
@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "player-core"
-version = "0.1.1-dev"
+version = "0.1.1-beta.1"
 dependencies = [
  "serde",
  "toml",

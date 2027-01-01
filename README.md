@@ -2,7 +2,7 @@
 
 **Maximum quality. Minimal overhead.**
 
-Native Windows 11 x64 media player by DDRMin · 0.1.1-dev
+Native Windows 11 x64 media player by DDRMin · 0.1.1-beta.1
 
 This development build plays one or more local files sequentially in a Win32 window through an in-process libmpv client. It uses D3D11, DXGI and DirectComposition. A verified x64 libmpv DLL is required for playback.
 
